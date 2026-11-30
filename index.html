@@ -286,6 +286,13 @@
   .card-main{min-width:0;flex:1}
   .card-title{font-weight:700;font-size:13.5px;word-break:break-word}
   .card-memo{font-size:12px;color:var(--muted);margin-top:5px;white-space:pre-wrap;word-break:break-word;line-height:1.55}
+  .ctag{border:1.5px solid var(--line-strong);background:#fff;color:var(--muted);border-radius:999px;padding:5px 13px;font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit;transition:.12s}
+  .ctag:hover{border-color:var(--ink);color:var(--ink)}
+  .ctag.on[data-tag=rent]{background:#2f6bd2;border-color:#2f6bd2;color:#fff}
+  .ctag.on[data-tag=lease]{background:#7b4fc6;border-color:#7b4fc6;color:#fff}
+  .ctag.on[data-tag=ins]{background:#1f9d4d;border-color:#1f9d4d;color:#fff}
+  .cbadge{display:inline-block;font-size:11px;font-weight:800;color:#fff;border-radius:999px;padding:2px 9px;margin-left:7px;vertical-align:1px;white-space:nowrap}
+  .cbadge.rent{background:#2f6bd2}.cbadge.lease{background:#7b4fc6}.cbadge.ins{background:#1f9d4d}
   .card-empty{color:var(--muted);font-size:12.5px;padding:12px 2px;text-align:center;border:1px dashed var(--line-strong);border-radius:10px}
 
   /* ===== 압정(최상단 고정) 버튼 ===== */
@@ -330,6 +337,18 @@
     width:22px;height:22px;font-size:13px;line-height:1;cursor:pointer;font-family:inherit;padding:0}
   .img-cell .x:hover{background:var(--over)}
   .img-empty{grid-column:1/-1;color:var(--muted);font-size:12.5px;text-align:center;padding:14px 2px}
+  .att-file{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:100%;height:100%;padding:8px 6px;cursor:zoom-in;text-align:center}
+  .att-file .ext{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:800;color:#fff;background:var(--accent);border-radius:7px;padding:5px 9px;text-transform:uppercase}
+  .att-file .fn{font-size:10.5px;color:var(--ink);line-height:1.35;word-break:break-all;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+  .img-cell .dl{position:absolute;top:5px;left:5px;border:none;background:rgba(33,30,27,.72);color:#fff;border-radius:7px;width:22px;height:22px;font-size:12px;line-height:1;cursor:pointer;font-family:inherit;padding:0}
+  .img-cell .dl:hover{background:var(--accent)}
+  .img-cell .cap{position:absolute;left:0;right:0;bottom:0;background:rgba(33,30,27,.62);color:#fff;font-size:9.5px;padding:2px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+  #lensFrame{width:100%;height:100%;border:none;border-radius:12px;background:#fff;display:none}
+  #lensFile{display:none;background:var(--panel);border-radius:16px;padding:34px 40px;text-align:center;max-width:520px}
+  #lensFile .ext{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:800;color:#fff;background:var(--accent);border-radius:10px;padding:9px 16px;text-transform:uppercase}
+  #lensFile .fn{font-size:15px;font-weight:700;margin-top:14px;word-break:break-all}
+  #lensFile .sub{font-size:12.5px;color:var(--muted);margin-top:8px;line-height:1.6}
+  .lens-name{color:#fff;font-size:12.5px;font-weight:700;background:rgba(255,255,255,.14);border-radius:9px;padding:6px 12px;max-width:40vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .img-note{font-size:11.5px;color:var(--muted);line-height:1.65;margin-top:-6px;margin-bottom:6px}
   .img-lens{position:fixed;inset:0;z-index:80;background:rgba(33,30,27,.9);display:none;align-items:center;justify-content:center;padding:64px 70px}
   .img-lens.show{display:flex}
@@ -479,7 +498,7 @@
     <input type="file" id="importFile" accept="application/json">
     <button class="sync-pill none" id="syncPill" title="클라우드 동기화 설정" style="display:none"><span class="sdot"></span><span id="syncTxt">동기화 꺼짐</span></button>
     <button class="sync-pill none" id="gcalPill" title="구글 캘린더 양방향 연동"><span class="sdot"></span><span id="gcalTxt">📅 캘린더 꺼짐</span></button>
-    <button class="sync-pill none" id="imgPill" title="이미지 저장 폴더(USB) 연결"><span class="sdot"></span><span id="imgTxt">🖼 이미지 폴더 미연결</span></button>
+    <button class="sync-pill none" id="imgPill" title="이미지 저장 폴더(USB) 연결" style="display:none"><span class="sdot"></span><span id="imgTxt">🖼 이미지 폴더 미연결</span></button>
     <button class="sync-pill none" id="histPill" title="데이터 보호 · 저장 이력에서 복원" style="display:none"><span class="sdot"></span><span id="histTxt">🛟 복원</span></button>
     <button class="btn ghost" id="recBtn">🔁 반복</button>
     <button class="btn ghost" id="importBtn">불러오기</button>
@@ -578,10 +597,10 @@
   <div class="modal">
     <h3 id="mTitle">할 일 추가</h3>
     <div class="img-sec" id="tImgSec" style="display:none">
-      <div class="img-sechead"><span>🖼 첨부 이미지</span><button class="img-add" data-imgadd="1" type="button">+ 파일 선택</button></div>
+      <div class="img-sechead"><span>📎 첨부 파일</span><button class="img-add" data-imgadd="1" type="button">+ 파일 선택</button><button class="img-add" data-attzip="1" type="button" style="margin-left:6px" title="첨부 파일 전체를 ZIP 하나로 내려받기">⬇ 전체 ZIP</button><button class="img-add" data-attpdf="1" type="button" style="margin-left:6px" title="이미지·PDF를 PDF 하나로 합쳐 내려받기">⬇ 전체 PDF</button><button class="img-add" data-attall="1" type="button" style="margin-left:6px" title="첨부 파일을 하나씩 모두 내려받기">⬇ 개별 전체</button></div>
       <div class="img-pastebox" data-imgbox="1" tabindex="0">
         <div class="img-grid"></div>
-        <div class="img-hint">이 영역을 <b>클릭</b>한 뒤 <b>Ctrl+V</b> · 이미지 <b>드래그&amp;드롭</b> 도 가능</div>
+        <div class="img-hint">이미지·PDF·엑셀 등 파일을 <b>드래그&amp;드롭</b> · 이 영역을 <b>클릭</b>한 뒤 <b>Ctrl+V</b> 도 가능</div>
       </div>
     </div>
     <div class="fld">
@@ -765,12 +784,19 @@ create policy "anon_all" on schedule_sync
 
 <div class="mask" id="cardMask">
   <div class="modal">
-    <h3 id="cardMTitle">카드 추가</h3>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px">
+      <h3 id="cardMTitle" style="margin:0 6px 0 0">카드 추가</h3>
+      <div id="cTagSeg" style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="ctag" data-tag="rent" title="렌트 (다시 누르면 해제)">렌트</button>
+        <button type="button" class="ctag" data-tag="lease" title="리스 (다시 누르면 해제)">리스</button>
+        <button type="button" class="ctag" data-tag="ins" title="보험가입증명서 (다시 누르면 해제)">보험가입증명서</button>
+      </div>
+    </div>
     <div class="img-sec" id="cImgSec" style="display:none">
-      <div class="img-sechead"><span>🖼 첨부 이미지</span><button class="img-add" data-imgadd="1" type="button">+ 파일 선택</button></div>
+      <div class="img-sechead"><span>📎 첨부 파일</span><button class="img-add" data-imgadd="1" type="button">+ 파일 선택</button><button class="img-add" data-attzip="1" type="button" style="margin-left:6px" title="첨부 파일 전체를 ZIP 하나로 내려받기">⬇ 전체 ZIP</button><button class="img-add" data-attpdf="1" type="button" style="margin-left:6px" title="이미지·PDF를 PDF 하나로 합쳐 내려받기">⬇ 전체 PDF</button><button class="img-add" data-attall="1" type="button" style="margin-left:6px" title="첨부 파일을 하나씩 모두 내려받기">⬇ 개별 전체</button></div>
       <div class="img-pastebox" data-imgbox="1" tabindex="0">
         <div class="img-grid"></div>
-        <div class="img-hint">이 영역을 <b>클릭</b>한 뒤 <b>Ctrl+V</b> · 이미지 <b>드래그&amp;드롭</b> 도 가능</div>
+        <div class="img-hint">이미지·PDF·엑셀 등 파일을 <b>드래그&amp;드롭</b> · 이 영역을 <b>클릭</b>한 뒤 <b>Ctrl+V</b> 도 가능</div>
       </div>
     </div>
     <div class="fld">
@@ -813,16 +839,16 @@ create policy "anon_all" on schedule_sync
   </div>
 </div>
 
-<input type="file" id="imgFile" accept="image/*" multiple style="display:none">
+<input type="file" id="imgFile" multiple style="display:none">
 
 <div class="mask" id="imgModal">
   <div class="modal">
     <h3 id="imgMTitle">이미지 첨부</h3>
     <div class="img-sec" id="imgSecStd">
-      <div class="img-sechead"><span>🖼 첨부 이미지</span><button class="img-add" data-imgadd="1" type="button">+ 파일 선택</button></div>
+      <div class="img-sechead"><span>📎 첨부 파일</span><button class="img-add" data-imgadd="1" type="button">+ 파일 선택</button><button class="img-add" data-attzip="1" type="button" style="margin-left:6px" title="첨부 파일 전체를 ZIP 하나로 내려받기">⬇ 전체 ZIP</button><button class="img-add" data-attpdf="1" type="button" style="margin-left:6px" title="이미지·PDF를 PDF 하나로 합쳐 내려받기">⬇ 전체 PDF</button><button class="img-add" data-attall="1" type="button" style="margin-left:6px" title="첨부 파일을 하나씩 모두 내려받기">⬇ 개별 전체</button></div>
       <div class="img-pastebox" data-imgbox="1" tabindex="0">
         <div class="img-grid"></div>
-        <div class="img-hint">이 영역을 <b>클릭</b>한 뒤 <b>Ctrl+V</b> · 이미지 <b>드래그&amp;드롭</b> 도 가능</div>
+        <div class="img-hint">이미지·PDF·엑셀 등 파일을 <b>드래그&amp;드롭</b> · 이 영역을 <b>클릭</b>한 뒤 <b>Ctrl+V</b> 도 가능</div>
       </div>
     </div>
     <div class="img-note" id="imgNote"></div>
@@ -835,10 +861,14 @@ create policy "anon_all" on schedule_sync
 <div class="img-lens" id="imgLens">
   <button class="lens-nav prev" id="lensPrev" title="이전 (←)">‹</button>
   <img id="imgLensImg" alt="">
+  <iframe id="lensFrame" title="미리보기"></iframe>
+  <div id="lensFile"></div>
   <button class="lens-nav next" id="lensNext" title="다음 (→)">›</button>
   <div class="lens-bar">
     <span class="lens-cnt mono" id="lensCnt">0 / 0</span>
-    <button class="lens-btn del" id="lensDel">🗑 이 이미지 삭제</button>
+    <span class="lens-name" id="lensName"></span>
+    <button class="lens-btn" id="lensDl">⬇ 내려받기</button>
+    <button class="lens-btn del" id="lensDel">🗑 이 파일 삭제</button>
     <button class="lens-btn" id="lensClose">✕ 닫기</button>
   </div>
 </div>
@@ -2231,13 +2261,21 @@ function saveBoard(){                  // 로컬 저장 + 클라우드 동기화
   localStorage.setItem(STORE_KEY,JSON.stringify(state));
   scheduleCloudPush();
 }
+/* 카드 구분(렌트/리스 중 하나 + 보험가입증명서) — 목록에서 바로 보이도록 제목 옆에 표시 */
+function cardTags(c){
+  let h="";
+  if(c.ctype==="rent")h+='<span class="cbadge rent">렌트</span>';
+  else if(c.ctype==="lease")h+='<span class="cbadge lease">리스</span>';
+  if(c.ins)h+='<span class="cbadge ins">보험가입증명서</span>';
+  return h;
+}
 function cardHTML(c){
   const col=PRIO.normal;               // 카드 중요도 기능 제거 → 모든 카드 동일 색
   const memo=c.memo?`<div class="card-memo">${escapeHtml(c.memo)}</div>`:"";
   return `<div class="card${c.pinned?' pinned':''}" data-id="${c.id}" style="--pc:${col}">
     ${ordHandle()}
     <span class="card-dot"></span>
-    <div class="card-main"><div class="card-title">${escapeHtml(c.title||"제목 없음")}</div>${memo}</div>
+    <div class="card-main"><div class="card-title">${escapeHtml(c.title||"제목 없음")}${cardTags(c)}</div>${memo}</div>
     ${imgBadge("card",c.id,(c.imgs||[]).length)}
     <button class="pin-btn${c.pinned?' on':''}" data-id="${c.id}" title="최상단 고정/해제">📌</button>
   </div>`;
@@ -2268,28 +2306,30 @@ function applyFold(){
 /* 카드 모달 */
 const cardMask=document.getElementById("cardMask");
 let cardEditing=null,cardPrio="normal",cardFolder="req",cardPin=false;
+let cardType="",cardIns=false;                      // 렌트/리스 구분, 보험가입증명서 여부
+function selCtag(){document.querySelectorAll("#cTagSeg .ctag").forEach(b=>{const t=b.dataset.tag;b.classList.toggle("on",t==="ins"?!!cardIns:cardType===t);});}
 function selCpin(){const b=document.getElementById("cPin");if(b)b.classList.toggle("sel",!!cardPin);}
 function selCseg(seg,attr,val){document.querySelectorAll("#"+seg+" .pbtn").forEach(x=>x.classList.toggle("sel",x.dataset[attr]===val));}
-const CARD_MEMO_TPL="[ 발주 ]\n계약자 : \n인수자 : \n연락처 : \n탁송지 : \n\n보험가입증명서(리스) : \n인도일자 : \n\n계약번호 : \n취득원가 : \n\n용품오더 : \n블박장착여부 : \n썬팅농도 : ";   // 새 카드 메모 기본 양식
+const CARD_MEMO_TPL="\n[ 발주 ]\n계약자 : \n\n인수자 : \n연락처 : \n탁송지 : \n\n보험가입증명서(리스) : \n인도일자 : \n\n계약번호 : \n취득원가 : \n확정인센 : \n\n용품오더 : \n블박장착여부 : \n썬팅농도 : ";   // 새 카드 메모 기본 양식(맨 위 한 줄 비움)
 function openCardAdd(folder){
-  cardEditing=null;cardPrio="normal";cardFolder=folder||"req";cardPin=false;
+  cardEditing=null;cardPrio="normal";cardFolder=folder||"req";cardPin=false;cardType="";cardIns=false;
   imgUnbind();document.getElementById("cImgSec").style.display="none";
   document.getElementById("cardMTitle").textContent="카드 추가";
   document.getElementById("cName").value="";
   document.getElementById("cMemo").value=CARD_MEMO_TPL;
   document.getElementById("cDel").style.display="none";
-  selCseg("cPrioSeg","p",cardPrio);selCseg("cFolderSeg","f",cardFolder);selCpin();
+  selCseg("cPrioSeg","p",cardPrio);selCseg("cFolderSeg","f",cardFolder);selCpin();selCtag();
   cardMask.classList.add("show");
   setTimeout(()=>document.getElementById("cName").focus(),50);
 }
 function openCardEdit(id){
   ensureBoard();const c=state.board.cards.find(x=>x.id===id);if(!c)return;
-  cardEditing=id;cardPrio=c.prio||"normal";cardFolder=c.folder||"req";cardPin=!!c.pinned;
+  cardEditing=id;cardPrio=c.prio||"normal";cardFolder=c.folder||"req";cardPin=!!c.pinned;cardType=(c.ctype==="rent"||c.ctype==="lease")?c.ctype:"";cardIns=!!c.ins;
   document.getElementById("cardMTitle").textContent="카드 편집";
   document.getElementById("cName").value=c.title||"";
   document.getElementById("cMemo").value=c.memo||"";
   document.getElementById("cDel").style.display="";
-  selCseg("cPrioSeg","p",cardPrio);selCseg("cFolderSeg","f",cardFolder);selCpin();
+  selCseg("cPrioSeg","p",cardPrio);selCseg("cFolderSeg","f",cardFolder);selCpin();selCtag();
   cardMask.classList.add("show");
   imgBind(document.getElementById("cImgSec"),"card",id);
   setTimeout(()=>document.getElementById("cName").focus(),50);
@@ -2301,9 +2341,9 @@ function saveCard(){
   const memo=document.getElementById("cMemo").value;
   if(cardEditing){
     const c=state.board.cards.find(x=>x.id===cardEditing);
-    if(c){c.title=title;c.memo=memo;c.prio=cardPrio;c.folder=cardFolder;c.pinned=!!cardPin;c.updatedAt=Date.now();}
+    if(c){c.title=title;c.memo=memo;c.prio=cardPrio;c.folder=cardFolder;c.pinned=!!cardPin;c.ctype=cardType;c.ins=!!cardIns;c.updatedAt=Date.now();}
   }else{
-    state.board.cards.push({id:uid(),title,memo,prio:cardPrio,folder:cardFolder,pinned:!!cardPin,updatedAt:Date.now()});
+    state.board.cards.push({id:uid(),title,memo,prio:cardPrio,folder:cardFolder,pinned:!!cardPin,ctype:cardType,ins:!!cardIns,updatedAt:Date.now()});
   }
   saveBoard();renderBoard();closeCard();
 }
@@ -2318,6 +2358,13 @@ document.getElementById("cDel").onclick=delCard;
 document.getElementById("cPrioSeg").addEventListener("click",e=>{const b=e.target.closest(".pbtn");if(!b)return;cardPrio=b.dataset.p;selCseg("cPrioSeg","p",cardPrio);});
 document.getElementById("cFolderSeg").addEventListener("click",e=>{const b=e.target.closest(".pbtn");if(!b)return;cardFolder=b.dataset.f;selCseg("cFolderSeg","f",cardFolder);});
 document.getElementById("cPin").addEventListener("click",e=>{e.preventDefault();cardPin=!cardPin;selCpin();});
+document.getElementById("cTagSeg").addEventListener("click",e=>{
+  const b=e.target.closest(".ctag");if(!b)return;e.preventDefault();
+  const t=b.dataset.tag;
+  if(t==="ins")cardIns=!cardIns;
+  else cardType=(cardType===t)?"":t;               // 렌트·리스는 둘 중 하나만, 다시 누르면 해제
+  selCtag();
+});
 document.getElementById("cName").addEventListener("keydown",e=>{if(e.key==="Enter")saveCard();});
 cardMask.addEventListener("click",e=>{if(e.target===cardMask)closeCard();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&cardMask.classList.contains("show"))closeCard();});
@@ -2667,7 +2714,7 @@ function imgUnbind(){
 }
 function openImgModal(kind,id){
   const h=imgHost(kind,id);if(!h)return;
-  document.getElementById("imgMTitle").textContent="이미지 첨부 — "+String(h.name||h.title||"항목").slice(0,28);
+  document.getElementById("imgMTitle").textContent="파일 첨부 — "+String(h.name||h.title||"항목").slice(0,28);
   imgModal.classList.add("show");
   imgBind(document.getElementById("imgSecStd"),kind,id);
   setTimeout(()=>{const b=document.querySelector("#imgSecStd .img-pastebox");if(b)b.focus();},60);
@@ -3213,6 +3260,7 @@ async function usbPick(){
   if(h.name!==USB_DIR_NAME&&!confirm("선택한 폴더: 「"+h.name+"」\n\n권장 폴더는 USB의 「"+USB_DIR_NAME+"」 입니다.\n이 폴더에 저장할까요?"))return false;
   usbDir=h;usbState="ready";usbBroken=false;usbChecked=false;usbKeepLocal=false;
   try{await idbPut("dataDir",h);}catch(_){}
+  imgDir=null;imgDirState="none";
   usbUI();return true;
 }
 async function usbEnsure(interactive){
@@ -3328,7 +3376,7 @@ async function usbCheckNewer(){
 function usbArm(){             // 폴더 재승인은 클릭 제스처가 필요 → 첫 클릭 때 한 번 요청
   const h=async function(){
     document.removeEventListener("pointerdown",h,true);
-    if(usbState==="need"&&await usbEnsure(true))usbCheckNewer();
+    if(usbState==="need"&&await usbEnsure(true)){await usbCheckNewer();if(await attSync())render();}
   };
   document.addEventListener("pointerdown",h,true);
 }
@@ -3471,6 +3519,321 @@ document.addEventListener("keydown",e=>{
 const _saveLocalOnlyOrig=saveLocalOnly;
 saveLocalOnly=function(){_saveLocalOnlyOrig();undoCommit(false);};
 
+/* ==================== 첨부 파일: 모든 형식 · USB 저장 (추가) ====================
+   - 이미지·PDF·엑셀 등 모든 파일을 USB 저장 폴더의 「첨부파일」 폴더에 즉시 저장(원본 파일명은 앱에 기록)
+   - 이 PC(브라우저)에도 사본을 보관 → USB에 파일이 없으면 저장할 때 자동으로 다시 채움
+   - 삭제는 실제 삭제가 아니라 「첨부파일_삭제보관」 폴더로 이동
+   - ←/→ 키로 넘겨 보기, 개별 내려받기, 전체 ZIP / 전체 PDF 내려받기 */
+const ATT_DIR="첨부파일", ATT_TRASH="첨부파일_삭제보관", ATT_DB="ganttAttCache_v1", ATT_CACHE_MAX=200*1024*1024;
+let attLegacyDir=null, attTrashDir=null, attMissing=[];
+function attIdb(){return new Promise((res,rej)=>{let r;try{r=indexedDB.open(ATT_DB,1);}catch(e){rej(e);return;}
+  r.onupgradeneeded=()=>{try{r.result.createObjectStore("files");}catch(_){}};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+function attIdbPut(k,v){return attIdb().then(db=>new Promise((res,rej)=>{const t=db.transaction("files","readwrite");t.objectStore("files").put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);}));}
+function attIdbGet(k){return attIdb().then(db=>new Promise((res,rej)=>{const t=db.transaction("files","readonly"),q=t.objectStore("files").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);}));}
+function attExtOf(name){const m=/\.([A-Za-z0-9]{1,8})$/.exec(String(name||""));return m?m[1].toLowerCase():"";}
+function attExt(file){
+  const e=attExtOf(file.name);if(e)return e==="jpeg"?"jpg":e;
+  const m=((file.type||"").split("/")[1]||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+  return m==="jpeg"?"jpg":(m||"bin");
+}
+function attName(o){return o.n||o.f;}
+function attIsImg(o){return /^image\//.test(o.m||"")||/^(jpg|jpeg|png|gif|webp|bmp|svg|avif)$/.test(attExtOf(o.f));}
+function attIsPdf(o){return (o.m||"")==="application/pdf"||attExtOf(o.f)==="pdf";}
+function attSize(n){if(!n&&n!==0)return "";if(n<1024)return n+"B";if(n<1048576)return (n/1024).toFixed(0)+"KB";return (n/1048576).toFixed(1)+"MB";}
+/* USB 저장 폴더가 준비되면 첨부 폴더를 연결 */
+async function attSync(){
+  if(usbState!=="ready"||!usbDir||usbBroken)return false;
+  try{
+    imgDir=await usbDir.getDirectoryHandle(ATT_DIR,{create:true});
+    try{attTrashDir=await usbDir.getDirectoryHandle(ATT_TRASH,{create:false});}catch(_){attTrashDir=null;}
+    imgDirState="ready";imgUrlCache.clear();updateImgPill();
+    return true;
+  }catch(_){return false;}
+}
+ensureImgReady=async function(){
+  if(!usbSupported()){alert("이 브라우저에서는 파일 첨부를 사용할 수 없습니다.\n(PC 크롬/엣지 + https 접속 필요)");return false;}
+  if(!(await usbEnsure(true))){alert("USB 저장 폴더가 연결되어 있지 않습니다.\n「💾 저장하기」를 눌러 USB의 「"+USB_DIR_NAME+"」 폴더를 먼저 선택하세요.");return false;}
+  if(!usbChecked)await usbCheckNewer();
+  if(!(await attSync())){alert("USB 폴더에 접근할 수 없습니다.\nUSB가 꽂혀 있는지 확인하세요.");return false;}
+  return true;
+};
+/* 파일 읽기: USB 첨부 폴더 → 삭제보관 폴더 → (예전) 이미지 폴더 → 이 PC 사본 */
+async function attGetFile(name){
+  const dirs=[imgDir,attTrashDir,attLegacyDir];
+  for(const d of dirs){if(!d)continue;try{const fh=await d.getFileHandle(name);return await fh.getFile();}catch(_){}}
+  try{const b=await attIdbGet(name);if(b)return b;}catch(_){}
+  return null;
+}
+imgURL=async function(name){
+  if(imgUrlCache.has(name))return imgUrlCache.get(name);
+  const f=await attGetFile(name);if(!f)return null;
+  const u=URL.createObjectURL(f);imgUrlCache.set(name,u);return u;
+};
+imgBadge=function(kind,id,n){
+  return `<button class="img-btn${n?' has':''}" data-imgbtn="1" data-kind="${kind}" data-id="${id}" title="파일 첨부/보기">📎${n?`<span class="n">${n}</span>`:""}</button>`;
+};
+imgAttach=async function(kind,id,files){
+  const list=Array.from(files||[]).filter(f=>f&&(f.size>0||f.type));     // 폴더·빈 항목 제외
+  if(!list.length)return 0;
+  const s0=state;
+  if(!(await ensureImgReady()))return 0;
+  if(state!==s0){alert("USB 저장본을 불러왔습니다. 파일을 다시 첨부해 주세요.");return 0;}
+  const h=imgHost(kind,id);if(!h)return 0;
+  if(!Array.isArray(h.imgs))h.imgs=[];
+  let ok=0;
+  for(const f of list){
+    const name=String(id).replace(/[^a-zA-Z0-9_-]/g,"")+"_"+Date.now()+"_"+Math.random().toString(36).slice(2,7)+"."+attExt(f);
+    try{
+      await imgWrite(f,name);
+      const chk=await (await imgDir.getFileHandle(name)).getFile();          // USB에 실제로 기록됐는지 확인
+      if(chk.size!==f.size)throw new Error("USB에 기록된 크기가 원본과 다릅니다");
+      if(f.size<=ATT_CACHE_MAX){try{await attIdbPut(name,f);}catch(_){}}      // 이 PC 사본
+      h.imgs.push({f:name,n:f.name||name,t:Date.now(),s:f.size,m:f.type||""});ok++;
+    }catch(err){alert("파일 저장 실패: "+(f.name||"")+"\n"+(err&&err.message?err.message:err));}
+  }
+  if(ok){imgPersist(kind);render();if(imgTarget&&imgTarget.kind===kind&&imgTarget.id===id)renderImgGrid();}
+  return ok;
+};
+imgRemove=async function(kind,id,name){
+  const h=imgHost(kind,id);if(!h||!Array.isArray(h.imgs))return;
+  const o=h.imgs.find(x=>x.f===name);
+  if(!confirm("이 파일을 삭제할까요?\n"+(o?attName(o):name)+"\n\n(USB의 「"+ATT_TRASH+"」 폴더로 옮겨 보관합니다)"))return;
+  h.imgs=h.imgs.filter(x=>x.f!==name);
+  if(imgUrlCache.has(name)){try{URL.revokeObjectURL(imgUrlCache.get(name));}catch(_){}imgUrlCache.delete(name);}
+  try{                                                            // 실제 삭제 대신 보관 폴더로 이동
+    if(imgDir&&usbDir){
+      const f=await (await imgDir.getFileHandle(name)).getFile();
+      attTrashDir=await usbDir.getDirectoryHandle(ATT_TRASH,{create:true});
+      await usbWriteFile(attTrashDir,name,f);
+      const back=await (await attTrashDir.getFileHandle(name)).getFile();
+      if(back.size===f.size)await imgDir.removeEntry(name);
+    }
+  }catch(_){}
+  imgPersist(kind);render();renderImgGrid();
+};
+renderImgGrid=function(){
+  const note=document.getElementById("imgNote");
+  if(note)note.textContent=imgDirState==="ready"
+    ? "저장 위치: USB 「"+(usbDir&&usbDir.name?usbDir.name:"저장 폴더")+" > "+ATT_DIR+"」 · 넣는 즉시 USB에 저장됩니다."
+    : "USB 저장 폴더 미연결 — 파일을 넣으면 폴더 연결을 먼저 진행합니다.";
+  if(!imgTarget||!imgTarget.sec)return;
+  const g=imgTarget.sec.querySelector(".img-grid");if(!g)return;
+  const h=imgHost(imgTarget.kind,imgTarget.id);
+  const arr=(h&&h.imgs)||[];
+  imgTarget.sec.querySelectorAll("[data-attzip],[data-attpdf],[data-attall]").forEach(b=>{b.style.display=arr.length?"":"none";});
+  if(!arr.length){g.innerHTML='<div class="img-empty">첨부된 파일이 없습니다.</div>';return;}
+  g.innerHTML=arr.map((o,i)=>`<div class="img-cell" data-f="${escapeHtml(o.f)}" data-i="${i}" title="${escapeHtml(attName(o))} ${attSize(o.s)}">
+      ${attIsImg(o)?'<div class="miss">불러오는 중…</div>'
+        :`<div class="att-file" data-i="${i}"><span class="ext">${escapeHtml(attExtOf(o.f)||"file")}</span><span class="fn">${escapeHtml(attName(o))}</span></div>`}
+      ${attIsImg(o)?`<span class="cap">${escapeHtml(attName(o))}</span>`:""}
+      <button class="dl" data-attdl="${i}" title="내려받기">⬇</button>
+      <button class="x" data-imgdel="${escapeHtml(o.f)}" title="삭제">✕</button>
+    </div>`).join("");
+  arr.forEach(async (o,i)=>{
+    if(!attIsImg(o))return;
+    const cell=g.querySelector('.img-cell[data-i="'+i+'"]');if(!cell)return;
+    const u=await imgURL(o.f);
+    const ph=cell.querySelector(".miss");if(!ph)return;
+    if(u){const im=document.createElement("img");im.src=u;im.alt="";im.dataset.i=String(i);cell.replaceChild(im,ph);}
+    else ph.textContent="파일 없음\n(USB 미연결)";
+  });
+};
+/* 확대 보기: 이미지=그림, PDF=바로 보기, 그 외=파일 정보 + 내려받기 */
+showLens=async function(){
+  const arr=lensArr();
+  if(!arr.length){closeLens();return;}
+  if(lensIdx<0)lensIdx=arr.length-1;
+  if(lensIdx>=arr.length)lensIdx=0;
+  const o=arr[lensIdx],my=lensIdx;
+  const img=document.getElementById("imgLensImg"),fr=document.getElementById("lensFrame"),fb=document.getElementById("lensFile");
+  document.getElementById("lensCnt").textContent=(lensIdx+1)+" / "+arr.length;
+  document.getElementById("lensName").textContent=attName(o);
+  imgLens.classList.add("show");
+  const u=await imgURL(o.f);
+  if(my!==lensIdx)return;                       // 그 사이 다른 파일로 넘어감
+  img.style.display="none";fr.style.display="none";fb.style.display="none";
+  if(u&&attIsImg(o)){img.src=u;img.style.display="";fr.removeAttribute("src");}
+  else if(u&&attIsPdf(o)){fr.src=u;fr.style.display="block";}
+  else{
+    fr.removeAttribute("src");
+    fb.innerHTML=`<span class="ext">${escapeHtml(attExtOf(o.f)||"file")}</span><div class="fn">${escapeHtml(attName(o))}</div>
+      <div class="sub">${u?(attSize(o.s)+" · 이 형식은 미리보기를 지원하지 않습니다.<br>아래 「⬇ 내려받기」로 열어 보세요.")
+        :"USB에서 파일을 찾을 수 없습니다.<br>USB 연결을 확인하세요."}</div>`;
+    fb.style.display="block";
+  }
+};
+/* 내려받기 */
+function attSave(blob,name){
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>{try{URL.revokeObjectURL(a.href);}catch(_){}},60000);
+}
+function attHostTitle(){const h=imgTarget?imgHost(imgTarget.kind,imgTarget.id):null;
+  return String((h&&(h.title||h.name))||"첨부").replace(/[\\/:*?"<>|\n\r]+/g," ").trim().slice(0,40)||"첨부";}
+function attTargetArr(){const h=imgTarget?imgHost(imgTarget.kind,imgTarget.id):null;return (h&&h.imgs)||[];}
+async function attDownloadOne(o){
+  const f=await attGetFile(o.f);
+  if(!f){alert("USB에서 파일을 찾을 수 없습니다: "+attName(o));return false;}
+  attSave(f,attName(o));return true;
+}
+async function attDownloadEach(){
+  const arr=attTargetArr();if(!arr.length)return;
+  for(const o of arr){await attDownloadOne(o);await new Promise(r=>setTimeout(r,350));}   // 브라우저가 연속 내려받기를 막지 않도록 간격
+}
+/* ZIP(무압축) 만들기 — 외부 프로그램 없이 브라우저에서 직접 생성 */
+const ATT_CRC=(function(){const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[n]=c>>>0;}return t;})();
+function attCrc32(u8){let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=ATT_CRC[(c^u8[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function attZip(entries){            // entries: [{name, data:Uint8Array, time:Date}]
+  const enc=new TextEncoder(),parts=[],central=[];let off=0;
+  entries.forEach(e=>{
+    const nm=enc.encode(e.name),d=e.data,crc=attCrc32(d),t=e.time||new Date();
+    const dt=((t.getHours()<<11)|(t.getMinutes()<<5)|(t.getSeconds()>>1))&0xFFFF;
+    const dd=(((t.getFullYear()-1980)<<9)|((t.getMonth()+1)<<5)|t.getDate())&0xFFFF;
+    const lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(8,0,true);
+    lh.setUint16(10,dt,true);lh.setUint16(12,dd,true);lh.setUint32(14,crc,true);lh.setUint32(18,d.length,true);lh.setUint32(22,d.length,true);
+    lh.setUint16(26,nm.length,true);lh.setUint16(28,0,true);
+    parts.push(new Uint8Array(lh.buffer),nm,d);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(10,0,true);
+    ch.setUint16(12,dt,true);ch.setUint16(14,dd,true);ch.setUint32(16,crc,true);ch.setUint32(20,d.length,true);ch.setUint32(24,d.length,true);
+    ch.setUint16(28,nm.length,true);ch.setUint32(42,off,true);
+    central.push(new Uint8Array(ch.buffer),nm);
+    off+=30+nm.length+d.length;
+  });
+  let csize=0;central.forEach(c=>csize+=c.length);
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);end.setUint16(8,entries.length,true);end.setUint16(10,entries.length,true);
+  end.setUint32(12,csize,true);end.setUint32(16,off,true);
+  return new Blob(parts.concat(central,[new Uint8Array(end.buffer)]),{type:"application/zip"});
+}
+function attUniqueNames(arr){const seen={};return arr.map(o=>{
+  const n0=attName(o).replace(/[\\/:*?"<>|]+/g,"_");
+  if(!seen[n0]){seen[n0]=1;return n0;}
+  const e=attExtOf(n0),b=e?n0.slice(0,-(e.length+1)):n0;
+  return b+" ("+(++seen[n0])+")"+(e?"."+e:"");});}
+async function attDownloadZip(){
+  const arr=attTargetArr();if(!arr.length)return;
+  const names=attUniqueNames(arr),entries=[],miss=[];
+  for(let i=0;i<arr.length;i++){
+    const f=await attGetFile(arr[i].f);
+    if(!f){miss.push(attName(arr[i]));continue;}
+    entries.push({name:names[i],data:new Uint8Array(await f.arrayBuffer()),time:new Date(arr[i].t||Date.now())});
+  }
+  if(!entries.length){alert("USB에서 파일을 찾을 수 없습니다.");return;}
+  attSave(attZip(entries),attHostTitle()+"_첨부.zip");
+  if(miss.length)alert("USB에서 찾지 못해 제외된 파일:\n- "+miss.join("\n- "));
+}
+/* 전체 PDF: 이미지와 PDF를 첨부 순서대로 한 파일로 합침(그 외 형식은 제외) */
+const ATT_PDFLIB="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
+function attLoadPdfLib(){
+  if(window.PDFLib)return Promise.resolve(window.PDFLib);
+  return new Promise((res,rej)=>{const s=document.createElement("script");s.src=ATT_PDFLIB;
+    s.onload=()=>window.PDFLib?res(window.PDFLib):rej(new Error("PDF 도구 로드 실패"));
+    s.onerror=()=>rej(new Error("PDF 도구를 불러오지 못했습니다(인터넷/회사망 확인)"));document.head.appendChild(s);});
+}
+function attToPng(file){            // jpg/png 이외 이미지는 PNG로 변환
+  return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
+    im.onload=()=>{try{const c=document.createElement("canvas");c.width=im.naturalWidth;c.height=im.naturalHeight;
+      c.getContext("2d").drawImage(im,0,0);c.toBlob(b=>{URL.revokeObjectURL(u);b?b.arrayBuffer().then(res,rej):rej(new Error("변환 실패"));},"image/png");}catch(e){rej(e);}};
+    im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("이미지를 열 수 없음"));};im.src=u;});
+}
+async function attDownloadPdf(){
+  const arr=attTargetArr();if(!arr.length)return;
+  let L;try{L=await attLoadPdfLib();}catch(e){alert((e&&e.message)||e);return;}
+  const out=await L.PDFDocument.create(),skipped=[];let pages=0;
+  for(const o of arr){
+    const f=await attGetFile(o.f);
+    if(!f){skipped.push(attName(o)+" (USB에 없음)");continue;}
+    try{
+      if(attIsPdf(o)){
+        const srcDoc=await L.PDFDocument.load(await f.arrayBuffer(),{ignoreEncryption:true});
+        (await out.copyPages(srcDoc,srcDoc.getPageIndices())).forEach(p=>{out.addPage(p);pages++;});
+      }else if(attIsImg(o)){
+        const e=attExtOf(o.f);let im;
+        if(e==="jpg"||e==="jpeg")im=await out.embedJpg(await f.arrayBuffer());
+        else if(e==="png")im=await out.embedPng(await f.arrayBuffer());
+        else im=await out.embedPng(await attToPng(f));
+        const land=im.width>im.height,PW=land?841.89:595.28,PH=land?595.28:841.89,M=24;
+        const sc=Math.min((PW-2*M)/im.width,(PH-2*M)/im.height,1.5);
+        const w=im.width*sc,hh=im.height*sc;
+        out.addPage([PW,PH]).drawImage(im,{x:(PW-w)/2,y:(PH-hh)/2,width:w,height:hh});pages++;
+      }else skipped.push(attName(o)+" (PDF로 합칠 수 없는 형식)");
+    }catch(err){skipped.push(attName(o)+" ("+((err&&err.message)||"오류").slice(0,40)+")");}
+  }
+  if(!pages){alert("PDF로 합칠 수 있는 이미지·PDF가 없습니다."+(skipped.length?"\n\n제외:\n- "+skipped.join("\n- "):""));return;}
+  attSave(new Blob([await out.save()],{type:"application/pdf"}),attHostTitle()+"_첨부.pdf");
+  if(skipped.length)alert("PDF에 포함되지 않은 파일(ZIP으로 받으세요):\n- "+skipped.join("\n- "));
+}
+/* 버튼 연결 */
+document.querySelectorAll("[data-attzip]").forEach(b=>b.addEventListener("click",e=>{e.preventDefault();attDownloadZip();}));
+document.querySelectorAll("[data-attpdf]").forEach(b=>b.addEventListener("click",e=>{e.preventDefault();attDownloadPdf();}));
+document.querySelectorAll("[data-attall]").forEach(b=>b.addEventListener("click",e=>{e.preventDefault();attDownloadEach();}));
+document.querySelectorAll("[data-imgbox]").forEach(box=>box.addEventListener("click",e=>{
+  const dl=e.target.closest("[data-attdl]");
+  if(dl){e.preventDefault();e.stopPropagation();const o=attTargetArr()[parseInt(dl.dataset.attdl,10)];if(o)attDownloadOne(o);return;}
+  const tile=e.target.closest(".att-file[data-i]");
+  if(tile){openLens(parseInt(tile.dataset.i,10)||0);}
+},true));
+document.getElementById("lensDl").addEventListener("click",e=>{e.stopPropagation();const o=lensArr()[lensIdx];if(o)attDownloadOne(o);});
+/* 이미지가 아닌 파일의 Ctrl+V 붙여넣기(이미지는 기존 처리 그대로) */
+document.addEventListener("paste",e=>{
+  if(!imgTarget)return;
+  const a=document.activeElement,tag=a&&a.tagName;
+  if(tag==="INPUT"||tag==="TEXTAREA"||(a&&a.isContentEditable))return;
+  const items=(e.clipboardData&&e.clipboardData.items)||[],files=[];
+  for(const it of items){if(it.kind==="file"){const f=it.getAsFile();if(f&&f.type.indexOf("image/")!==0)files.push(f);}}
+  if(files.length){e.preventDefault();imgAttach(imgTarget.kind,imgTarget.id,files);}
+});
+/* 저장할 때 첨부 파일 점검: USB에 없는 파일은 이 PC 사본으로 다시 채우고, 그래도 없으면 알림 */
+function attAllRefs(){
+  const out=[],W=state.__ws;if(!W)return out;
+  ["work","personal","ad"].forEach(ws=>{const w=W[ws];if(!w)return;
+    for(const k in (w.months||{}))((w.months[k]&&w.months[k].tasks)||[]).forEach(t=>(t.imgs||[]).forEach(o=>out.push(o)));
+    ((w.board&&w.board.cards)||[]).forEach(c=>(c.imgs||[]).forEach(o=>out.push(o)));
+    (w.recurring||[]).forEach(r=>(r.imgs||[]).forEach(o=>out.push(o)));});
+  return out;
+}
+async function attVerify(){
+  attMissing=[];
+  const refs=attAllRefs();if(!refs.length)return {total:0,healed:0,missing:0};
+  if(!(await attSync()))return {total:refs.length,healed:0,missing:0};
+  const have=new Set();
+  try{for await(const n of imgDir.keys())have.add(n);}catch(_){return {total:refs.length,healed:0,missing:0};}
+  let healed=0;
+  for(const o of refs){
+    if(have.has(o.f))continue;
+    let b=null;
+    if(attTrashDir){try{b=await (await attTrashDir.getFileHandle(o.f)).getFile();}catch(_){}}   // 삭제를 되돌린 파일은 보관 폴더에서 복귀
+    if(!b){try{b=await attIdbGet(o.f);}catch(_){}}
+    if(!b&&attLegacyDir){try{b=await (await attLegacyDir.getFileHandle(o.f)).getFile();}catch(_){}}
+    if(b){try{await usbWriteFile(imgDir,o.f,b);have.add(o.f);healed++;continue;}catch(_){}}
+    attMissing.push(attName(o));
+  }
+  return {total:refs.length,healed,missing:attMissing.length};
+}
+const _usbSaveOrig=usbSave;
+usbSave=async function(manual){
+  const ok=await _usbSaveOrig(manual);
+  if(ok){
+    try{
+      const r=await attVerify();
+      if(r.missing){
+        usbUI();const b=document.getElementById("exportBtn");
+        if(b){b.textContent="💾 저장됨 · 첨부 "+r.missing+"개 없음 ⚠";b.style.color="var(--over)";}
+        if(manual)alert("⚠ 첨부 파일 "+r.missing+"개가 USB에 없습니다.\n\n- "+attMissing.slice(0,15).join("\n- ")+(attMissing.length>15?"\n…":"")
+          +"\n\n이 파일들을 첨부했던 PC에서 USB를 꽂고 「💾 저장하기」를 누르면 다시 채워집니다.");
+      }
+    }catch(_){}
+  }
+  return ok;
+};
+document.getElementById("exportBtn").onclick=async function(){
+  const ok=await usbSave(true);
+  if(ok){const b=document.getElementById("exportBtn");if(b){b.classList.remove("fr-flash");void b.offsetWidth;b.classList.add("fr-flash");}}
+};
+
 /* ==================== 완료 목록 접기/펼치기 (추가) — 평소에는 접힌 상태 ==================== */
 function applyDoneFold(){
   const sec=document.querySelector(".done-sec");if(!sec)return;
@@ -3483,7 +3846,12 @@ document.getElementById("doneHead").addEventListener("click",()=>{
 const _applyFoldOrig=applyFold;
 applyFold=function(){_applyFoldOrig();applyDoneFold();};
 
-render();applyView();applyFold();undoCommit(false);initSync();initGcal();restoreImgFolder();usbInit();
+render();applyView();applyFold();undoCommit(false);initSync();initGcal();
+restoreImgFolder().catch(()=>{}).then(()=>{            // 예전 이미지 폴더는 읽기 전용 예비 경로로만 사용
+  if(imgDir&&imgDirState==="ready")attLegacyDir=imgDir;
+  imgDir=null;imgDirState="none";updateImgPill();
+  return usbInit();
+}).then(()=>attSync()).then(ok=>{if(ok)render();});
 </script>
 </body>
 </html>
