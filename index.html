@@ -291,8 +291,12 @@
   .ctag.on[data-tag=rent]{background:#2f6bd2;border-color:#2f6bd2;color:#fff}
   .ctag.on[data-tag=lease]{background:#7b4fc6;border-color:#7b4fc6;color:#fff}
   .ctag.on[data-tag=ins]{background:#1f9d4d;border-color:#1f9d4d;color:#fff}
-  .cbadge{display:inline-block;font-size:11px;font-weight:800;color:#fff;border-radius:999px;padding:2px 9px;margin-left:7px;vertical-align:1px;white-space:nowrap}
+  .ctag.on[data-tag=roadon]{background:#e07b00;border-color:#e07b00;color:#fff}
+  .ctag.on[data-tag=plist]{background:#0e8f8f;border-color:#0e8f8f;color:#fff}
+  .cbadge{display:inline-block;font-size:11px;font-weight:800;color:#fff;border:1px solid transparent;border-radius:999px;padding:1px 9px;margin-left:6px;vertical-align:1px;white-space:nowrap}
   .cbadge.rent{background:#2f6bd2}.cbadge.lease{background:#7b4fc6}.cbadge.ins{background:#1f9d4d}
+  .cbadge.roadon{background:#e07b00}.cbadge.plist{background:#0e8f8f}
+  .cbadge.off{background:transparent;color:#b9b1a4;border-color:var(--line-strong);font-weight:700}
   .card-empty{color:var(--muted);font-size:12.5px;padding:12px 2px;text-align:center;border:1px dashed var(--line-strong);border-radius:10px}
 
   /* ===== 압정(최상단 고정) 버튼 ===== */
@@ -790,6 +794,8 @@ create policy "anon_all" on schedule_sync
         <button type="button" class="ctag" data-tag="rent" title="렌트 (다시 누르면 해제)">렌트</button>
         <button type="button" class="ctag" data-tag="lease" title="리스 (다시 누르면 해제)">리스</button>
         <button type="button" class="ctag" data-tag="ins" title="보험가입증명서 (다시 누르면 해제)">보험가입증명서</button>
+        <button type="button" class="ctag" data-tag="roadon" title="로드온업로드 (다시 누르면 해제)">로드온업로드</button>
+        <button type="button" class="ctag" data-tag="plist" title="개인확정리스트업로드 (다시 누르면 해제)">개인확정리스트업로드</button>
       </div>
     </div>
     <div class="img-sec" id="cImgSec" style="display:none">
@@ -2261,13 +2267,11 @@ function saveBoard(){                  // 로컬 저장 + 클라우드 동기화
   localStorage.setItem(STORE_KEY,JSON.stringify(state));
   scheduleCloudPush();
 }
-/* 카드 구분(렌트/리스 중 하나 + 보험가입증명서) — 목록에서 바로 보이도록 제목 옆에 표시 */
+/* 카드 구분 표시 — 목록에서 5개 항목을 모두 보여 주고, 켜진 것은 색·꺼진 것은 회색으로 구분 */
+const CARD_TAGS=[{k:"rent",t:"렌트"},{k:"lease",t:"리스"},{k:"ins",t:"보험가입증명서"},{k:"roadon",t:"로드온업로드"},{k:"plist",t:"개인확정리스트업로드"}];
+function cardTagOn(c,k){return (k==="rent"||k==="lease")?c.ctype===k:!!c[k];}
 function cardTags(c){
-  let h="";
-  if(c.ctype==="rent")h+='<span class="cbadge rent">렌트</span>';
-  else if(c.ctype==="lease")h+='<span class="cbadge lease">리스</span>';
-  if(c.ins)h+='<span class="cbadge ins">보험가입증명서</span>';
-  return h;
+  return CARD_TAGS.map(g=>'<span class="cbadge '+(cardTagOn(c,g.k)?g.k:"off")+'">'+g.t+'</span>').join("");
 }
 function cardHTML(c){
   const col=PRIO.normal;               // 카드 중요도 기능 제거 → 모든 카드 동일 색
@@ -2307,12 +2311,14 @@ function applyFold(){
 const cardMask=document.getElementById("cardMask");
 let cardEditing=null,cardPrio="normal",cardFolder="req",cardPin=false;
 let cardType="",cardIns=false;                      // 렌트/리스 구분, 보험가입증명서 여부
-function selCtag(){document.querySelectorAll("#cTagSeg .ctag").forEach(b=>{const t=b.dataset.tag;b.classList.toggle("on",t==="ins"?!!cardIns:cardType===t);});}
+let cardRoadon=false,cardPlist=false;               // 로드온업로드, 개인확정리스트업로드 여부
+function selCtag(){document.querySelectorAll("#cTagSeg .ctag").forEach(b=>{const t=b.dataset.tag;
+  b.classList.toggle("on",t==="ins"?!!cardIns:t==="roadon"?!!cardRoadon:t==="plist"?!!cardPlist:cardType===t);});}
 function selCpin(){const b=document.getElementById("cPin");if(b)b.classList.toggle("sel",!!cardPin);}
 function selCseg(seg,attr,val){document.querySelectorAll("#"+seg+" .pbtn").forEach(x=>x.classList.toggle("sel",x.dataset[attr]===val));}
 const CARD_MEMO_TPL="\n[ 발주 ]\n계약자 : \n\n인수자 : \n연락처 : \n탁송지 : \n\n보험가입증명서(리스) : \n인도일자 : \n\n계약번호 : \n취득원가 : \n확정인센 : \n\n용품오더 : \n블박장착여부 : \n썬팅농도 : ";   // 새 카드 메모 기본 양식(맨 위 한 줄 비움)
 function openCardAdd(folder){
-  cardEditing=null;cardPrio="normal";cardFolder=folder||"req";cardPin=false;cardType="";cardIns=false;
+  cardEditing=null;cardPrio="normal";cardFolder=folder||"req";cardPin=false;cardType="";cardIns=false;cardRoadon=false;cardPlist=false;
   imgUnbind();document.getElementById("cImgSec").style.display="none";
   document.getElementById("cardMTitle").textContent="카드 추가";
   document.getElementById("cName").value="";
@@ -2324,7 +2330,7 @@ function openCardAdd(folder){
 }
 function openCardEdit(id){
   ensureBoard();const c=state.board.cards.find(x=>x.id===id);if(!c)return;
-  cardEditing=id;cardPrio=c.prio||"normal";cardFolder=c.folder||"req";cardPin=!!c.pinned;cardType=(c.ctype==="rent"||c.ctype==="lease")?c.ctype:"";cardIns=!!c.ins;
+  cardEditing=id;cardPrio=c.prio||"normal";cardFolder=c.folder||"req";cardPin=!!c.pinned;cardType=(c.ctype==="rent"||c.ctype==="lease")?c.ctype:"";cardIns=!!c.ins;cardRoadon=!!c.roadon;cardPlist=!!c.plist;
   document.getElementById("cardMTitle").textContent="카드 편집";
   document.getElementById("cName").value=c.title||"";
   document.getElementById("cMemo").value=c.memo||"";
@@ -2341,9 +2347,9 @@ function saveCard(){
   const memo=document.getElementById("cMemo").value;
   if(cardEditing){
     const c=state.board.cards.find(x=>x.id===cardEditing);
-    if(c){c.title=title;c.memo=memo;c.prio=cardPrio;c.folder=cardFolder;c.pinned=!!cardPin;c.ctype=cardType;c.ins=!!cardIns;c.updatedAt=Date.now();}
+    if(c){c.title=title;c.memo=memo;c.prio=cardPrio;c.folder=cardFolder;c.pinned=!!cardPin;c.ctype=cardType;c.ins=!!cardIns;c.roadon=!!cardRoadon;c.plist=!!cardPlist;c.updatedAt=Date.now();}
   }else{
-    state.board.cards.push({id:uid(),title,memo,prio:cardPrio,folder:cardFolder,pinned:!!cardPin,ctype:cardType,ins:!!cardIns,updatedAt:Date.now()});
+    state.board.cards.push({id:uid(),title,memo,prio:cardPrio,folder:cardFolder,pinned:!!cardPin,ctype:cardType,ins:!!cardIns,roadon:!!cardRoadon,plist:!!cardPlist,updatedAt:Date.now()});
   }
   saveBoard();renderBoard();closeCard();
 }
@@ -2362,6 +2368,8 @@ document.getElementById("cTagSeg").addEventListener("click",e=>{
   const b=e.target.closest(".ctag");if(!b)return;e.preventDefault();
   const t=b.dataset.tag;
   if(t==="ins")cardIns=!cardIns;
+  else if(t==="roadon")cardRoadon=!cardRoadon;
+  else if(t==="plist")cardPlist=!cardPlist;
   else cardType=(cardType===t)?"":t;               // 렌트·리스는 둘 중 하나만, 다시 누르면 해제
   selCtag();
 });
