@@ -475,6 +475,48 @@
   .ord-ph{border:2px dashed var(--accent);background:var(--accent-soft);border-radius:11px;flex:none;pointer-events:none}
   body.ord-sorting{user-select:none;-webkit-user-select:none}
   .rec-item .ord-h{margin-right:2px}
+  /* ===== 우측 메모장 · 폴더 바로가기 · 2줄 검색창 (추가) ===== */
+  .fjump{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+  .fj-btn{border:1px solid var(--line-strong);background:var(--panel);color:var(--ink);font-family:inherit;font-weight:700;font-size:12.5px;padding:8px 10px;border-radius:10px;cursor:pointer;transition:.12s;white-space:nowrap}
+  .fj-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  #findRemote{width:124px}
+  #findRemote .fr-bar{flex-wrap:wrap;gap:4px;padding:6px}
+  #findRemote .fr-grip{font-size:13px;padding:0}
+  #frInput{flex:1 1 calc(100% - 18px);width:auto;min-width:0;padding:6px 7px;font-size:12.5px}
+  #frCount{flex:1 1 30px;min-width:30px;font-size:11.5px}
+  #findRemote .fr-bar button{min-width:22px;width:22px;height:24px;flex:none}
+  #frTop{display:none!important}
+  #findRemote .fr-nav{display:flex;flex-direction:column;gap:5px;margin-top:8px;background:var(--panel);border:1px solid var(--line-strong);border-radius:14px;box-shadow:var(--shadow);padding:7px}
+  #findRemote .fr-nav .fn-title{font-size:10.5px;font-weight:800;color:var(--muted);text-align:center;padding:1px 0 2px}
+  #findRemote .fr-nav button{width:100%;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-family:inherit;font-size:12.5px;font-weight:700;text-align:left;padding:7px 8px;border-radius:9px;cursor:pointer;transition:.12s;white-space:nowrap}
+  #findRemote .fr-nav button:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  #findRemote .fr-nav button.fn-top{background:var(--accent);border-color:var(--accent);color:#fff;text-align:center;margin-top:2px}
+  #findRemote .fr-nav button.fn-top:hover{filter:brightness(1.08);color:#fff;background:var(--accent)}
+  #notePad{position:fixed;top:18px;right:16px;bottom:18px;width:var(--npw,380px);z-index:40;display:flex;flex-direction:column;
+    background:#fffdf3;border:1px solid var(--line-strong);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+  #notePad .np-head{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--panel);flex:none}
+  #notePad .np-title{font-size:14.5px;font-weight:800}
+  #notePad .np-ws{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line-strong)}
+  #notePad .np-stat{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--muted)}
+  #notePad .np-stat.ok{color:var(--done)}
+  #notePad .np-stat.err{color:var(--over)}
+  #npText{flex:1;width:100%;border:none;outline:none;resize:none;padding:0 16px 16px;font-family:inherit;font-size:13.5px;line-height:26px;color:var(--ink);
+    background-color:transparent;background-image:repeating-linear-gradient(transparent 0 25px,var(--line) 25px 26px);background-attachment:local}
+  #npToggle{display:none;position:fixed;right:16px;bottom:20px;z-index:46;width:52px;height:52px;border-radius:50%;border:1px solid var(--line-strong);
+    background:var(--panel);box-shadow:var(--shadow);font-size:22px;cursor:pointer}
+  @media(min-width:1401px){
+    :root{--npw:clamp(300px,calc(100vw - 1400px),460px)}
+    body{padding-left:176px;padding-right:calc(var(--npw) + 36px)}
+    .wrap{margin:0}
+    #findRemote{left:30px;top:340px;transform:none}
+  }
+  @media(max-width:1400px){
+    #notePad{display:none;top:12px;right:12px;bottom:84px;width:min(380px,calc(100vw - 24px));z-index:45}
+    body.np-open #notePad{display:flex}
+    #npToggle{display:block}
+  }
+  @media(min-width:901px) and (max-width:1400px){body{padding-left:152px}}
+  @media(max-width:900px){#findRemote .fr-nav{display:none}.fjump{margin-left:0}}
 </style>
 </head>
 <body>
@@ -498,7 +540,7 @@
       <button class="seg-btn active" data-v="cal">월 달력</button>
       <button class="seg-btn" data-v="gantt">주별 간트</button>
     </div>
-    <input class="search" id="search" type="text" placeholder="할 일 검색…">
+    <input class="search" id="search" type="text" placeholder="할 일 검색…" style="display:none">
     <input type="file" id="importFile" accept="application/json">
     <button class="sync-pill none" id="syncPill" title="클라우드 동기화 설정" style="display:none"><span class="sdot"></span><span id="syncTxt">동기화 꺼짐</span></button>
     <button class="sync-pill none" id="gcalPill" title="구글 캘린더 양방향 연동"><span class="sdot"></span><span id="gcalTxt">📅 캘린더 꺼짐</span></button>
@@ -508,6 +550,7 @@
     <button class="btn ghost" id="importBtn">불러오기</button>
     <button class="btn ghost" id="exportBtn" title="USB 폴더에 전체 데이터 저장">💾 저장하기</button>
     <button class="btn primary" id="addBtn">+ 할 일 추가</button>
+    <div class="fjump" id="fJump"></div>
   </div>
 
   <section class="overdue-top" id="overTop" style="display:none">
@@ -922,14 +965,25 @@ create policy "anon_all" on schedule_sync
   <button class="fr-launch fr-hidden" title="검색 열기">🔍</button>
   <div class="fr-bar">
     <span class="fr-grip" title="드래그로 이동">⠿</span>
-    <input id="frInput" type="text" placeholder="키워드 (Enter=다음)" autocomplete="off">
+    <input id="frInput" type="text" placeholder="키워드 검색" title="키워드 입력 후 Enter=다음 · Shift+Enter=이전" autocomplete="off">
     <span id="frCount">0/0</span>
     <button id="frPrev" title="이전 (Shift+Enter)">▲</button>
     <button id="frNext" title="다음 (Enter)">▼</button>
     <button id="frTop" title="맨 위로">⤒</button>
     <button id="frClose" title="접기">—</button>
   </div>
+  <div class="fr-nav" id="frNav"></div>
 </div>
+
+<aside id="notePad">
+  <div class="np-head">
+    <span class="np-title">📝 메모장</span>
+    <span class="np-ws" id="npWs">업무파일</span>
+    <span class="np-stat" id="npStat"></span>
+  </div>
+  <textarea id="npText" spellcheck="false" placeholder="자유롭게 메모하세요.&#10;입력한 내용은 카드와 똑같이 이 PC와 USB에 저장됩니다."></textarea>
+</aside>
+<button id="npToggle" type="button" title="메모장 열기/닫기">📝</button>
 
 <script>
 const COLORS=["#4f86c6","#5aa469","#e0a458","#c2607d","#7b6cb0","#4ba3a3","#d2522f","#6b7280"];
@@ -3853,6 +3907,75 @@ document.getElementById("doneHead").addEventListener("click",()=>{
 });
 const _applyFoldOrig=applyFold;
 applyFold=function(){_applyFoldOrig();applyDoneFold();};
+
+/* ==================== 폴더 바로가기 · 우측 메모장 (추가) ====================
+   - 상단 버튼/좌측 묶음: 재고요청~인도완료 폴더를 화면 맨 위로 이동(접혀 있으면 펼침), 「상단이동」은 맨 위로
+   - 메모장: 파일(업무·개인·광고)별로 따로 보관. state.notes 에 저장 → 카드와 같은 경로로 이 PC + USB(gantt_data.json)에 저장
+   - 구글 캘린더·휴대폰 연동과는 무관(연동 함수는 호출하지 않음) */
+function jumpFolder(key){
+  const sec=document.querySelector('#boardWrap .board-folder[data-folder="'+key+'"]');if(!sec)return;
+  if(foldState[key]){foldState[key]=false;saveFold();applyFold();}
+  requestAnimationFrame(()=>{
+    document.body.style.paddingBottom="";                                     // 이전 이동 때 넣은 아래 여백 초기화
+    const y=window.scrollY+sec.getBoundingClientRect().top-10;
+    const need=Math.ceil(y+window.innerHeight-document.documentElement.scrollHeight);
+    if(need>0)document.body.style.paddingBottom=((parseFloat(getComputedStyle(document.body).paddingBottom)||0)+need)+"px";   // 아래쪽 폴더도 맨 위까지 올라오도록 여백 확보(데이터와 무관)
+    window.scrollTo({top:Math.max(0,y),behavior:"smooth"});
+    sec.classList.remove("fr-flash");void sec.offsetWidth;sec.classList.add("fr-flash");
+  });
+}
+(function(){
+  const list=[];
+  document.querySelectorAll("#boardWrap .board-folder").forEach(sec=>{
+    const nm=sec.querySelector(".fh-name");list.push({k:sec.dataset.folder,t:nm?nm.textContent:sec.dataset.folder});});
+  const top=document.getElementById("fJump"),side=document.getElementById("frNav");
+  if(top){top.innerHTML=list.map(f=>'<button type="button" class="fj-btn" data-jump="'+f.k+'" title="'+escapeHtml(f.t)+' 폴더로 이동">'+escapeHtml(f.t)+'</button>').join("");
+    top.addEventListener("click",e=>{const b=e.target.closest("[data-jump]");if(b)jumpFolder(b.dataset.jump);});}
+  if(side){side.innerHTML='<div class="fn-title">카드 폴더 이동</div>'
+      +list.map(f=>'<button type="button" data-jump="'+f.k+'">'+escapeHtml(f.t)+'</button>').join("")
+      +'<button type="button" class="fn-top" data-jumptop="1">⤒ 상단이동</button>';
+    side.addEventListener("click",e=>{
+      const b=e.target.closest("[data-jump]");if(b){jumpFolder(b.dataset.jump);return;}
+      if(e.target.closest("[data-jumptop]"))window.scrollTo({top:0,behavior:"smooth"});});}
+})();
+
+const npText=document.getElementById("npText");
+let noteTimer=null,notePending=false;
+function noteGet(){const n=state.notes;return (n&&typeof n==="object"&&typeof n[curWs]==="string")?n[curWs]:"";}
+function noteStat(t,c){const el=document.getElementById("npStat");if(el){el.textContent=t;el.className="np-stat"+(c?" "+c:"");}}
+function noteFlush(){                  // 이 PC(브라우저)에 기록 — 카드 저장과 같은 저장소·같은 키
+  clearTimeout(noteTimer);
+  if(!notePending)return;
+  notePending=false;
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(state));noteStat("저장됨","ok");}
+  catch(e){notePending=true;noteStat("저장 실패 ⚠","err");}
+}
+function noteSync(){                   // 화면 ← 데이터 (파일 전환·USB 불러오기·백업 불러오기 뒤에도 맞춰 줌)
+  const w=document.getElementById("npWs");if(w)w.textContent=wsLabel(curWs);
+  if(!npText)return;
+  const v=noteGet();
+  if(npText.value!==v){npText.value=v;if(!notePending)noteStat("");}
+}
+if(npText){
+  npText.addEventListener("input",()=>{
+    if(!state.notes||typeof state.notes!=="object"||Array.isArray(state.notes))state.notes={};
+    state.notes[curWs]=npText.value;              // 입력 즉시 데이터에 반영 → USB 자동 저장이 항상 최신 내용을 씀
+    state.updatedAt=Date.now();
+    notePending=true;noteStat("입력 중…");
+    usbMark();                                    // USB 저장 대상 표시(카드와 동일: 3초 뒤 자동 저장, 미저장 시 닫기 경고)
+    clearTimeout(noteTimer);noteTimer=setTimeout(noteFlush,500);
+  });
+  npText.addEventListener("blur",noteFlush);
+  window.addEventListener("pagehide",noteFlush);
+  window.addEventListener("beforeunload",noteFlush);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)noteFlush();});
+}
+const npToggleBtn=document.getElementById("npToggle");
+if(npToggleBtn)npToggleBtn.addEventListener("click",()=>{document.body.classList.toggle("np-open");});
+const _renderOrigNote=render;
+render=function(){const r=_renderOrigNote.apply(this,arguments);noteSync();return r;};
+const _setWsOrigNote=setWs;
+setWs=function(ws){noteFlush();return _setWsOrigNote.apply(this,arguments);};
 
 render();applyView();applyFold();undoCommit(false);initSync();initGcal();
 restoreImgFolder().catch(()=>{}).then(()=>{            // 예전 이미지 폴더는 읽기 전용 예비 경로로만 사용
