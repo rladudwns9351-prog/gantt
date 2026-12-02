@@ -2148,10 +2148,28 @@ async function gcalPush(){
   }
   const pend=(state.gcalPendingDeletes||[]).slice();
   if(pend.length){
-    for(const eid of pend){try{await gapi("DELETE",calEvents+"/"+encodeURIComponent(eid));}
-      catch(e){if(e.status!==404&&e.status!==410)throw e;}}
-    state.gcalPendingDeletes=[];changed=true;
-    state.gcalGone=(state.gcalGone||[]).concat(pend).slice(-300);          // (추가) 간트에서 지운 캘린더 일정 기록(되돌리기 대비)
+    /* (변경) 삭제할 일정이 많아도 멈춘 것처럼 보이지 않게: 3건씩 동시 처리 · 진행 상황 표시 · 처리한 만큼 바로 기록(중간에 끊겨도 이어서 진행)
+       · 구글 요청 한도(403/429)에 걸리면 잠시 쉬었다가 계속 */
+    const total=pend.length;let doneN=0;
+    if(changed)saveLocalOnly();                                              // 삭제 대기 목록부터 이 PC에 기록
+    const delOne=async eid=>{
+      for(let tryN=0;;tryN++){
+        try{await gapi("DELETE",calEvents+"/"+encodeURIComponent(eid));return;}
+        catch(e){
+          if(e.status===404||e.status===410)return;
+          if((e.status===403||e.status===429)&&tryN<6){await new Promise(r=>setTimeout(r,1500*Math.pow(2,tryN)));continue;}
+          throw e;
+        }
+      }
+    };
+    for(let i=0;i<pend.length;i+=3){
+      const part=pend.slice(i,i+3);
+      await Promise.all(part.map(delOne));
+      state.gcalPendingDeletes=(state.gcalPendingDeletes||[]).filter(x=>part.indexOf(x)<0);
+      state.gcalGone=(state.gcalGone||[]).concat(part).slice(-300);          // (추가) 간트에서 지운 캘린더 일정 기록(되돌리기 대비)
+      doneN+=part.length;changed=true;
+      if(total>6){setGcalUI("busy","📅 캘린더 정리 "+doneN+"/"+total);if(doneN%30===0)saveLocalOnly();}
+    }
   }
   if(state.gcalGone&&state.gcalGone.length){             // (추가) 완료·삭제를 되돌린 할 일은 캘린더에 새로 등록
     for(const t of workRealTasks()){
