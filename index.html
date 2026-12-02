@@ -489,6 +489,10 @@
   .t-memo{font-size:12px;color:var(--muted);margin-top:7px;white-space:pre-wrap;word-break:break-word;line-height:1.55}
   .ot-item{cursor:pointer}
   #closeMask{z-index:75}
+  #usbGate{z-index:74}
+  #usbWarnBar{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:48;align-items:center;gap:12px;background:#b91c1c;color:#fff;
+    font-size:13px;font-weight:700;padding:9px 12px 9px 16px;border-radius:12px;box-shadow:var(--shadow);max-width:calc(100vw - 24px)}
+  #usbWarnBar button{border:none;background:#fff;color:#b91c1c;font-family:inherit;font-weight:800;font-size:12.5px;padding:6px 11px;border-radius:9px;cursor:pointer;white-space:nowrap}
   /* ===== 우측 메모장 · 폴더 바로가기 · 2줄 검색창 (추가) ===== */
   .fjump{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
   .fj-btn{border:1px solid var(--line-strong);background:var(--panel);color:var(--ink);font-family:inherit;font-weight:700;font-size:12.5px;padding:8px 10px;border-radius:10px;cursor:pointer;transition:.12s;white-space:nowrap}
@@ -962,6 +966,19 @@ create policy "anon_all" on schedule_sync
     <div class="hint">이력은 클라우드가 자동으로 보관합니다(약 30분 간격 + 데이터가 줄어드는 저장 직전). 복원 전 현재 데이터는 파일로 자동 내려받습니다.</div>
   </div>
 </div>
+
+<div class="mask" id="usbGate">
+  <div class="modal" style="max-width:500px">
+    <h3>💾 USB 데이터 연결</h3>
+    <div class="set-help" id="usbGateMsg" style="margin-bottom:10px;line-height:1.65"></div>
+    <div class="set-help" style="margin-bottom:16px;line-height:1.65">① USB를 꽂습니다<br>② 아래 버튼을 누르고 <b>USB 드라이브 → 코딩작업 모음 ★★★ → 1.1간트차트</b> 폴더를 선택합니다<br>③ 권한을 물으면 <b>「방문할 때마다 허용」</b>을 선택합니다 (다음부터는 자동 연결)</div>
+    <div class="modal-acts" style="flex-wrap:wrap">
+      <button class="btn ghost" id="usbGateSkip">USB 없이 계속</button>
+      <button class="btn primary" id="usbGateGo">📂 USB 연결하고 불러오기</button>
+    </div>
+  </div>
+</div>
+<div id="usbWarnBar" style="display:none"><span>⚠ USB 미연결 — 지금 화면은 이 PC에 남아 있는 데이터입니다. 입력해도 USB에 저장되지 않습니다.</span><button type="button" id="usbWarnGo">📂 USB 연결</button></div>
 
 <div class="mask" id="closeMask">
   <div class="modal" style="max-width:440px">
@@ -3483,7 +3500,7 @@ async function usbCheckNewer(){
     const why=wipeWhy(lS,uS);
     if(!other&&!newer&&!why)return;
     if(lS.total>0&&uS.tasks===lS.tasks&&uS.cards===lS.cards&&uS.rec===lS.rec&&(d.updatedAt||0)===(state.updatedAt||0)){usbSetRev(rev);return;}   // 내용이 같으면 묻지 않음
-    if(lS.total>0&&!confirm("💾 USB 저장본 불러오기\n\n"+(why?"USB 저장본에 데이터가 더 많습니다. ("+why+")":other?"USB에 다른 PC에서 저장한 데이터가 있습니다.":"USB 저장본이 이 PC보다 최신입니다.")
+    if(lS.total>0&&usbLocalEdited()&&!confirm("💾 USB 저장본 불러오기\n\n"+(why?"USB 저장본에 데이터가 더 많습니다. ("+why+")":other?"USB에 다른 PC에서 저장한 데이터가 있습니다.":"USB 저장본이 이 PC보다 최신입니다.")
       +"\n\n· USB 저장본: "+statsTxt(uS)+" (저장 "+usbTime(d.updatedAt)+")\n· 이 PC: "+statsTxt(lS)
       +"\n\n[확인] USB 저장본 불러오기 (권장)\n[취소] 이 PC 데이터 유지 — 다음 저장 때 USB를 이 PC 데이터로 덮어씁니다(기존 저장본은 백업 폴더에 보존)")){
       usbKeepLocal=true;return;
@@ -3514,8 +3531,8 @@ async function usbInit(){
     if(h){usbDir=h;const p=await h.queryPermission({mode:"readwrite"});usbState=(p==="granted")?"ready":"need";}
   }catch(_){usbState="none";}
   usbUI();
-  if(usbState==="ready")usbCheckNewer();
-  else if(usbState==="need")usbArm();
+  if(usbState==="ready")await usbCheckNewer();
+  /* (변경) 승인이 필요한 경우(usbState==="need")는 시작 시 뜨는 「USB 데이터 연결」 창에서 처리 */
 }
 document.getElementById("exportBtn").onclick=usbSaveClick;
 /* 창을 닫을 때: 브라우저 기본 확인창에서 「취소」(머무르기)를 누르면 「데이터를 저장하시겠습니까?」 창을 띄움
@@ -4212,12 +4229,75 @@ if(closeMask){
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&closeMask.classList.contains("show"))closeAskHide();});
 }
 
+/* ==================== USB 데이터 연결 창 (추가) ====================
+   문제: 다른 PC(집)에서 열면 그 브라우저는 USB 폴더와 연결돼 있지 않아 카드·메모장이 비어 보였고,
+         불러오려면 「저장하기」를 눌러야 해서 사실상 알 수 없었음.
+   변경: 창을 열었을 때 USB 폴더가 연결돼 있지 않으면 바로 「USB 데이터 연결」 창을 띄움
+         → 버튼 한 번으로 폴더 연결 → USB 저장본을 자동으로 불러옴
+         (이 PC에 저장 안 된 입력이 있을 때만 어느 쪽을 쓸지 물어봄. 교체되는 이 PC 데이터는 USB 백업 폴더에 보존)
+   ※ 브라우저 보안상 PC마다 처음 한 번은 폴더를 직접 선택해야 함. 「방문할 때마다 허용」을 고르면 이후 자동 연결 */
+const USB_EDIT_KEY="usbLocalEdited_v1";
+function usbLocalEdited(){let f=false;try{f=localStorage.getItem(USB_EDIT_KEY)==="1";}catch(_){}return f||usbDirty;}
+function usbEditFlag(on){try{if(on)localStorage.setItem(USB_EDIT_KEY,"1");else localStorage.removeItem(USB_EDIT_KEY);}catch(_){}}
+const _usbMarkOrigGate=usbMark;
+usbMark=function(){usbEditFlag(true);return _usbMarkOrigGate.apply(this,arguments);};
+const _usbSaveOrigGate=usbSave;
+usbSave=async function(){const r=await _usbSaveOrigGate.apply(this,arguments);if(r&&!usbDirty)usbEditFlag(false);if(r)usbWarn(false);return r;};
+const _usbCheckOrigGate=usbCheckNewer;
+usbCheckNewer=async function(){
+  const before=state;
+  const r=await _usbCheckOrigGate.apply(this,arguments);
+  if(state!==before){usbEditFlag(false);undoToast("USB 저장본을 불러왔습니다");}
+  return r;
+};
+const usbGate=document.getElementById("usbGate");
+let usbGateBusy=false;
+function usbWarn(on){const b=document.getElementById("usbWarnBar");if(b)b.style.display=on?"flex":"none";}
+function usbGateMsg(t,c){const el=document.getElementById("usbGateMsg");if(el){el.innerHTML=t;el.style.color=c||"";}}
+async function usbReachable(){
+  if(!usbDir||usbState!=="ready"||usbBroken)return false;
+  try{for await(const _k of usbDir.keys())break;return true;}catch(_){return false;}
+}
+function usbGateOpen(why){
+  if(!usbGate)return;
+  usbGateMsg(why||"이 PC의 브라우저가 아직 USB 저장 폴더와 연결되지 않았습니다.<br>지금 화면은 <b>이 PC에 남아 있는 데이터</b>이며, 카드·메모장 등 전체 데이터는 USB에서 불러와야 합니다. <b>USB의 데이터는 그대로 있습니다.</b>");
+  usbGate.classList.add("show");
+}
+async function usbGateCheck(){                 // 창을 열 때 1회
+  if(!usbSupported())return;
+  if(await usbReachable()){usbWarn(false);return;}
+  usbGateOpen(usbDir?"USB 저장 폴더에 접근할 수 없습니다. USB가 꽂혀 있는지 확인한 뒤 연결해 주세요.<br>지금 화면은 <b>이 PC에 남아 있는 데이터</b>입니다. <b>USB의 데이터는 그대로 있습니다.</b>":"");
+}
+async function usbGateConnect(){
+  if(usbGateBusy)return;usbGateBusy=true;
+  try{
+    let ok=false;
+    if(usbDir&&!usbBroken){                    // 이전에 연결했던 PC: 권한만 다시 허용
+      if(await usbEnsure(true)){usbChecked=false;await usbCheckNewer();ok=usbChecked&&!usbBroken;}
+    }
+    if(!ok){                                   // 처음이거나 USB 경로가 바뀐 경우: 폴더 선택
+      if(await usbPick()){await usbCheckNewer();ok=usbChecked&&!usbBroken;}
+    }
+    if(ok){
+      usbGate.classList.remove("show");usbWarn(false);usbUI();
+      try{if(await attSync())render();}catch(_){}
+    }else{
+      usbGateMsg("⚠ USB 폴더에 연결하지 못했습니다. USB가 꽂혀 있는지 확인하고 다시 눌러 <b>1.1간트차트</b> 폴더를 선택해 주세요.","var(--over)");
+    }
+  }finally{usbGateBusy=false;}
+}
+if(usbGate){
+  document.getElementById("usbGateGo").onclick=usbGateConnect;
+  document.getElementById("usbWarnGo").onclick=()=>usbGateOpen("");
+  document.getElementById("usbGateSkip").onclick=()=>{usbGate.classList.remove("show");usbWarn(true);};
+}
+
 render();applyView();applyFold();undoCommit(false);initSync();initGcal();
 restoreImgFolder().catch(()=>{}).then(()=>{            // 예전 이미지 폴더는 읽기 전용 예비 경로로만 사용
   if(imgDir&&imgDirState==="ready")attLegacyDir=imgDir;
   imgDir=null;imgDirState="none";updateImgPill();
   return usbInit();
-}).then(()=>attSync()).then(ok=>{if(ok)render();});
+}).then(()=>attSync()).then(ok=>{if(ok)render();}).catch(()=>{}).then(()=>usbGateCheck());
 </script>
 </body>
 </html>
