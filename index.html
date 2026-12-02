@@ -478,6 +478,17 @@
   .ord-ph{border:2px dashed var(--accent);background:var(--accent-soft);border-radius:11px;flex:none;pointer-events:none}
   body.ord-sorting{user-select:none;-webkit-user-select:none}
   .rec-item .ord-h{margin-right:2px}
+  /* ===== 할 일 메모(카드 형식) · 닫기 저장 창 (추가) ===== */
+  #mask .modal{max-width:520px}
+  #mask textarea{width:100%;border:1px solid var(--line-strong);border-radius:11px;padding:11px 13px;font-size:14px;
+    font-family:inherit;background:#fff;color:var(--ink);min-height:180px;resize:vertical;line-height:1.55}
+  #mask textarea:focus{outline:none;border-color:var(--accent)}
+  .today-item.has-memo,.ot-item.has-memo{display:block}
+  .today-item.has-memo .ti-row{display:flex;align-items:center;gap:11px}
+  .ot-item.has-memo .ti-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .t-memo{font-size:12px;color:var(--muted);margin-top:7px;white-space:pre-wrap;word-break:break-word;line-height:1.55}
+  .ot-item{cursor:pointer}
+  #closeMask{z-index:75}
   /* ===== 우측 메모장 · 폴더 바로가기 · 2줄 검색창 (추가) ===== */
   .fjump{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
   .fj-btn{border:1px solid var(--line-strong);background:var(--panel);color:var(--ink);font-family:inherit;font-weight:700;font-size:12.5px;padding:8px 10px;border-radius:10px;cursor:pointer;transition:.12s;white-space:nowrap}
@@ -690,6 +701,10 @@
         <div class="pbar"><i id="pvBar"></i></div>
         <span class="pd" id="pvDday">—</span>
       </div>
+    </div>
+    <div class="fld">
+      <label>메모 (길게 입력 가능)</label>
+      <textarea id="fMemo" placeholder="진행 내용·특이사항을 자유롭게 기록하세요."></textarea>
     </div>
     <div class="modal-acts">
       <button class="btn del" id="mDel" style="display:none">삭제</button>
@@ -941,6 +956,18 @@ create policy "anon_all" on schedule_sync
       <button class="btn ghost" id="histClose">닫기</button>
     </div>
     <div class="hint">이력은 클라우드가 자동으로 보관합니다(약 30분 간격 + 데이터가 줄어드는 저장 직전). 복원 전 현재 데이터는 파일로 자동 내려받습니다.</div>
+  </div>
+</div>
+
+<div class="mask" id="closeMask">
+  <div class="modal" style="max-width:440px">
+    <h3>💾 데이터를 저장하시겠습니까?</h3>
+    <div class="set-help" id="closeMsg" style="margin-bottom:16px">「저장하고 닫기」를 누르면 지금 시점의 전체 데이터를 USB에 저장한 뒤 창을 닫습니다.</div>
+    <div class="modal-acts" style="flex-wrap:wrap">
+      <button class="btn ghost" id="closeCancel">취소 (계속 작업)</button>
+      <button class="btn" id="closeNoSave">저장하지 않고 닫기</button>
+      <button class="btn primary" id="closeSaveBtn">💾 저장하고 닫기</button>
+    </div>
   </div>
 </div>
 
@@ -2088,7 +2115,7 @@ async function gcalPull(){
     catch(e){if(e.status===410){state.gcalSyncToken=null;syncToken=null;pageToken=null;full=true;continue;}throw e;}
     for(const ev of (data.items||[])){
       if(ev.status==="cancelled"){const f=findByGcal(ev);
-        if(f){const WM=wkMonths();WM[f.k].tasks=WM[f.k].tasks.filter(x=>x!==f.t);changed=true;}continue;}
+        if(f&&!f.t.done&&(state.gcalGone||[]).indexOf(ev.id)<0){const WM=wkMonths();WM[f.k].tasks=WM[f.k].tasks.filter(x=>x!==f.t);changed=true;}continue;}
       const f=findByGcal(ev);
       if(f){const evUpd=Date.parse(ev.updated)||0;
         if(evUpd>(f.t.gcalUpdated||0)){
@@ -2116,13 +2143,23 @@ function validDateStr(s){return typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(
 async function gcalPush(){
   let changed=false;
   gcalBadDates=[];
+  for(const t of workRealTasks()){                       // (추가) 완료 처리된 할 일은 캘린더에서 삭제
+    if(t.done&&t.gcalId){queueGcalDelete(t.gcalId);delete t.gcalId;delete t.gcalUpdated;changed=true;}
+  }
   const pend=(state.gcalPendingDeletes||[]).slice();
   if(pend.length){
     for(const eid of pend){try{await gapi("DELETE",calEvents+"/"+encodeURIComponent(eid));}
       catch(e){if(e.status!==404&&e.status!==410)throw e;}}
     state.gcalPendingDeletes=[];changed=true;
+    state.gcalGone=(state.gcalGone||[]).concat(pend).slice(-300);          // (추가) 간트에서 지운 캘린더 일정 기록(되돌리기 대비)
+  }
+  if(state.gcalGone&&state.gcalGone.length){             // (추가) 완료·삭제를 되돌린 할 일은 캘린더에 새로 등록
+    for(const t of workRealTasks()){
+      if(!t.done&&t.gcalId&&state.gcalGone.indexOf(t.gcalId)>=0){delete t.gcalId;delete t.gcalUpdated;changed=true;}
+    }
   }
   for(const t of workRealTasks()){
+    if(t.done)continue;                                  // (추가) 완료된 할 일은 캘린더에 올리지 않음
     if(!validDateStr(t.start)||!validDateStr(t.end)||t.end<t.start){
       gcalBadDates.push((t.name||"제목 없음")+" ["+(t.start||"?")+"~"+(t.end||"?")+"]");
       continue;   // 날짜 깨진 항목은 건너뜀(데이터는 그대로 유지)
@@ -3457,18 +3494,13 @@ async function usbInit(){
   else if(usbState==="need")usbArm();
 }
 document.getElementById("exportBtn").onclick=usbSaveClick;
-/* 저장하지 않고 창을 닫을 때 경고(브라우저 기본 확인창) → 머무르면 저장 여부 확인 */
+/* 창을 닫을 때: 브라우저 기본 확인창에서 「취소」(머무르기)를 누르면 「데이터를 저장하시겠습니까?」 창을 띄움
+   → 「저장하고 닫기」: 그 시점 데이터로 USB 저장 → 저장이 끝나면 창을 닫음 (구현은 파일 끝 '창 닫기 저장 창' 참고) */
+let closeBypass=false;
 window.addEventListener("beforeunload",e=>{
-  if(!usbSupported()||!usbDirty)return;
+  if(!usbSupported()||closeBypass)return;
   e.preventDefault();e.returnValue="";
-  setTimeout(()=>{
-    if(!usbDirty)return;
-    if(!confirm("USB에 저장하지 않은 변경 내용이 있습니다.\n지금 저장할까요?"))return;
-    usbSave(true).then(ok=>{
-      if(ok)alert("저장 완료 — 이제 창을 닫아도 됩니다.");
-      else alert("저장하지 못했습니다. 「💾 저장하기」 버튼을 눌러 저장한 뒤 닫아 주세요.");
-    });
-  },400);
+  setTimeout(()=>{if(typeof closeAskOpen==="function")closeAskOpen();},400);
 });
 
 /* ==================== 창 밖 드래그로 모달이 닫히는 문제 방지 (추가) ====================
@@ -3928,6 +3960,20 @@ function jumpFolder(key){
     sec.classList.remove("fr-flash");void sec.offsetWidth;sec.classList.add("fr-flash");
   });
 }
+/* 지난 할 일(#overTop)·오늘 할 일(#todoFolder)로 이동 — 지난 할 일이 없으면(영역이 숨겨져 있으면) 맨 위로 */
+function jumpSection(id){
+  const sec=document.getElementById(id);if(!sec)return;
+  if(sec.offsetParent===null){window.scrollTo({top:0,behavior:"smooth"});return;}
+  if(id==="todoFolder"&&foldState.todo){foldState.todo=false;saveFold();applyFold();}
+  requestAnimationFrame(()=>{
+    document.body.style.paddingBottom="";
+    const y=window.scrollY+sec.getBoundingClientRect().top-10;
+    const need=Math.ceil(y+window.innerHeight-document.documentElement.scrollHeight);
+    if(need>0)document.body.style.paddingBottom=((parseFloat(getComputedStyle(document.body).paddingBottom)||0)+need)+"px";
+    window.scrollTo({top:Math.max(0,y),behavior:"smooth"});
+    sec.classList.remove("fr-flash");void sec.offsetWidth;sec.classList.add("fr-flash");
+  });
+}
 (function(){
   const list=[];
   document.querySelectorAll("#boardWrap .board-folder").forEach(sec=>{
@@ -3936,9 +3982,11 @@ function jumpFolder(key){
   if(top){top.innerHTML=list.map(f=>'<button type="button" class="fj-btn" data-jump="'+f.k+'" title="'+escapeHtml(f.t)+' 폴더로 이동">'+escapeHtml(f.t)+'</button>').join("");
     top.addEventListener("click",e=>{const b=e.target.closest("[data-jump]");if(b)jumpFolder(b.dataset.jump);});}
   if(side){side.innerHTML='<div class="fn-title">카드 폴더 이동</div>'
+      +'<button type="button" data-jumpsec="overTop">⚠ 지난 할 일</button><button type="button" data-jumpsec="todoFolder">📌 오늘 할 일</button>'
       +list.map(f=>'<button type="button" data-jump="'+f.k+'">'+escapeHtml(f.t)+'</button>').join("")
       +'<button type="button" class="fn-top" data-jumptop="1">⤒ 상단이동</button>';
     side.addEventListener("click",e=>{
+      const s2=e.target.closest("[data-jumpsec]");if(s2){jumpSection(s2.dataset.jumpsec);return;}
       const b=e.target.closest("[data-jump]");if(b){jumpFolder(b.dataset.jump);return;}
       if(e.target.closest("[data-jumptop]"))window.scrollTo({top:0,behavior:"smooth"});});}
 })();
@@ -4030,6 +4078,91 @@ setWs=function(ws){noteFlush();return _setWsOrigNote.apply(this,arguments);};
   window.addEventListener("blur",saveOnLeave);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)saveOnLeave();});
 })();
+
+/* ==================== 지난/오늘 할 일 메모 (추가) ====================
+   - 할 일 창에 메모 칸 추가(기본 양식 없음·구분 버튼 없음). 메모는 할 일 데이터(t.memo)에 저장 → 이 PC + USB
+   - 목록(마감 지난 할 일·오늘 할 일)에서는 카드처럼 제목 아래에 메모를 표시
+   - 구글 캘린더로는 보내지 않음(연동 항목·형식 그대로) */
+const fMemoEl=document.getElementById("fMemo");
+const _openAddOrigMemo=openAdd;
+openAdd=function(){const r=_openAddOrigMemo.apply(this,arguments);if(fMemoEl)fMemoEl.value="";return r;};
+const _openEditOrigMemo=openEdit;
+openEdit=function(id){
+  const f=findTask(id);
+  if(f&&fMemoEl)fMemoEl.value=(typeof f.t.memo==="string")?f.t.memo:"";
+  return _openEditOrigMemo.apply(this,arguments);
+};
+const _readFormOrigMemo=readForm;
+readForm=function(){const o=_readFormOrigMemo.apply(this,arguments);if(fMemoEl)o.memo=fMemoEl.value;return o;};
+function taskMemoDecorate(sel){
+  document.querySelectorAll(sel).forEach(el=>{
+    if(el.classList.contains("has-memo"))return;
+    const id=el.dataset.id;if(!id||id.indexOf("r:")===0)return;
+    const f=findTask(id);if(!f||typeof f.t.memo!=="string"||!f.t.memo.trim())return;
+    const row=document.createElement("div");row.className="ti-row";
+    while(el.firstChild)row.appendChild(el.firstChild);
+    const m=document.createElement("div");m.className="t-memo";m.textContent=f.t.memo;
+    el.appendChild(row);el.appendChild(m);el.classList.add("has-memo");
+    const nm=row.querySelector(".nm");
+    if(nm){const pl=Math.round(nm.getBoundingClientRect().left-row.getBoundingClientRect().left);if(pl>0)m.style.paddingLeft=pl+"px";}
+  });
+}
+const _renderTodayOrigMemo=renderToday;
+renderToday=function(){const r=_renderTodayOrigMemo.apply(this,arguments);taskMemoDecorate("#todayGrid .today-item");return r;};
+const _renderOverTopOrigMemo=renderOverTop;
+renderOverTop=function(){const r=_renderOverTopOrigMemo.apply(this,arguments);taskMemoDecorate("#otList .ot-item");return r;};
+/* 마감 지난 할 일: 항목을 누르면 편집 창(메모 입력) 열기 — 버튼(연장·완료·삭제)·순서 핸들은 기존 동작 그대로 */
+document.getElementById("otList").addEventListener("click",e=>{
+  if(e.target.closest("button,[data-act],[data-imgbtn]"))return;
+  const it=e.target.closest(".ot-item");if(!it||!it.dataset.id)return;
+  openEdit(it.dataset.id);
+});
+
+/* ==================== 창 닫기 저장 창 (추가) ====================
+   창 닫기(X) → 브라우저 확인창에서 「취소」 → 이 창이 뜸
+   - 저장하고 닫기: 지금 시점 데이터로 USB 저장 → 저장 완료 후 창 닫기
+   - 브라우저가 스크립트의 창 닫기를 막는 경우: 저장 완료를 알리고, X를 다시 누르면 확인 없이 바로 닫힘 */
+const closeMask=document.getElementById("closeMask");
+let closeBusy=false,closeBypassT=null;
+function closeMsg(t,c){const el=document.getElementById("closeMsg");if(el){el.textContent=t;el.style.color=c||"";}}
+function closeBtns(dis){["closeCancel","closeNoSave","closeSaveBtn"].forEach(i=>{const b=document.getElementById(i);if(b)b.disabled=!!dis;});}
+function closeAskOpen(){
+  if(!closeMask||closeBusy)return;
+  closeMsg("「저장하고 닫기」를 누르면 지금 시점의 전체 데이터를 USB에 저장한 뒤 창을 닫습니다.");
+  closeBtns(false);closeMask.classList.add("show");
+  setTimeout(()=>{const b=document.getElementById("closeSaveBtn");if(b)b.focus();},40);
+}
+function closeAskHide(){if(closeBusy)return;closeMask.classList.remove("show");closeBypass=false;clearTimeout(closeBypassT);}
+function closeWindowNow(doneMsg){
+  closeBypass=true;clearTimeout(closeBypassT);
+  closeBypassT=setTimeout(()=>{closeBypass=false;},120000);      // 2분 동안은 X를 눌러도 다시 묻지 않음
+  try{window.close();}catch(_){}
+  setTimeout(()=>{closeMsg(doneMsg+" 브라우저가 자동으로 닫는 것을 막았습니다 — 창의 X를 누르면 바로 닫힙니다.","var(--done)");closeBtns(false);},700);
+}
+async function closeSaveGo(){
+  if(closeBusy)return;
+  closeBusy=true;closeBtns(true);closeMsg("USB에 저장하는 중…");
+  let ok=false;
+  try{
+    try{noteFlush();}catch(_){}
+    for(let i=0;i<80&&usbBusy;i++)await new Promise(r=>setTimeout(r,150));     // 진행 중인 자동 저장이 끝나기를 기다림
+    ok=await usbSave(true);
+  }catch(_){ok=false;}
+  closeBusy=false;
+  if(ok&&!usbDirty){
+    const d=new Date(),z=n=>String(n).padStart(2,"0");
+    closeWindowNow("✅ 저장 완료 ("+z(d.getHours())+":"+z(d.getMinutes())+").");
+  }else{
+    closeMsg("⚠ 저장하지 못했습니다. USB가 꽂혀 있는지 확인한 뒤 다시 「저장하고 닫기」를 눌러 주세요.","var(--over)");closeBtns(false);
+  }
+}
+if(closeMask){
+  document.getElementById("closeSaveBtn").onclick=closeSaveGo;
+  document.getElementById("closeNoSave").onclick=()=>{if(!closeBusy)closeWindowNow("저장하지 않았습니다.");};
+  document.getElementById("closeCancel").onclick=closeAskHide;
+  closeMask.addEventListener("click",e=>{if(e.target===closeMask)closeAskHide();});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&closeMask.classList.contains("show"))closeAskHide();});
+}
 
 render();applyView();applyFold();undoCommit(false);initSync();initGcal();
 restoreImgFolder().catch(()=>{}).then(()=>{            // 예전 이미지 폴더는 읽기 전용 예비 경로로만 사용
