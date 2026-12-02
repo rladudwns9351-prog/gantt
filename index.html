@@ -288,6 +288,9 @@
   .card-memo{font-size:12px;color:var(--muted);margin-top:5px;white-space:pre-wrap;word-break:break-word;line-height:1.55}
   .ctag{border:1.5px solid var(--line-strong);background:#fff;color:var(--muted);border-radius:999px;padding:5px 13px;font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit;transition:.12s}
   .ctag:hover{border-color:var(--ink);color:var(--ink)}
+  .cstar{border:1.5px solid var(--line-strong);background:#fff;border-radius:999px;padding:5px 0;width:26px;text-align:center;flex:none;font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit;transition:.12s}
+  .cstar:hover{border-color:#f5b301;background:#fff8dc}
+  .cstar.copied{border-color:var(--done);background:#e9f6ec;color:var(--done)}
   .ctag.on[data-tag=rent]{background:#2f6bd2;border-color:#2f6bd2;color:#fff}
   .ctag.on[data-tag=lease]{background:#7b4fc6;border-color:#7b4fc6;color:#fff}
   .ctag.on[data-tag=ins]{background:#1f9d4d;border-color:#1f9d4d;color:#fff}
@@ -839,6 +842,7 @@ create policy "anon_all" on schedule_sync
         <button type="button" class="ctag" data-tag="ins" title="보험가입증명서 (다시 누르면 해제)">보험가입증명서</button>
         <button type="button" class="ctag" data-tag="roadon" title="로드온업로드 (다시 누르면 해제)">로드온업로드</button>
         <button type="button" class="ctag" data-tag="plist" title="개인확정리스트업로드 (다시 누르면 해제)">개인확정리스트업로드</button>
+        <button type="button" class="cstar" id="cStarCopy" title="⭐ 복사 (누르면 클립보드에 복사)">⭐</button>
       </div>
     </div>
     <div class="img-sec" id="cImgSec" style="display:none">
@@ -3976,6 +3980,56 @@ const _renderOrigNote=render;
 render=function(){const r=_renderOrigNote.apply(this,arguments);noteSync();return r;};
 const _setWsOrigNote=setWs;
 setWs=function(ws){noteFlush();return _setWsOrigNote.apply(this,arguments);};
+
+/* ==================== 카드 창 ⭐ 복사 버튼 (추가) — 누르면 클립보드에 ⭐ 복사(카드 데이터는 건드리지 않음) ==================== */
+(function(){
+  const b=document.getElementById("cStarCopy");if(!b)return;
+  const STAR="⭐";let t=null;
+  function done(ok){b.textContent=ok?"✓":"✕";b.title=ok?"복사됨 — Ctrl+V로 붙여넣기":"복사 실패";b.classList.toggle("copied",ok);
+    clearTimeout(t);t=setTimeout(()=>{b.textContent=STAR;b.classList.remove("copied");b.title="⭐ 복사 (누르면 클립보드에 복사)";},1200);}
+  function legacy(){
+    const a=document.activeElement,ta=document.createElement("textarea");
+    ta.value=STAR;ta.setAttribute("readonly","");ta.style.cssText="position:fixed;left:-9999px;top:0;opacity:0";
+    document.body.appendChild(ta);ta.select();
+    let ok=false;try{ok=document.execCommand("copy");}catch(_){}
+    ta.remove();if(a&&a.focus){try{a.focus();}catch(_){}}
+    return ok;
+  }
+  b.addEventListener("mousedown",e=>e.preventDefault());        // 메모·제목 입력 커서 위치 유지 → 바로 Ctrl+V 가능
+  b.addEventListener("click",e=>{
+    e.preventDefault();e.stopPropagation();
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(STAR).then(()=>done(true),()=>done(legacy()));
+    else done(legacy());
+  });
+})();
+
+/* ==================== 정각 자동 저장 · 창 닫을 때 저장 (추가) ====================
+   - 기존 자동 저장(변경 3초 뒤 USB 저장)은 그대로 두고 덧붙임
+   - 창이 열려 있는 동안 매 정각마다 USB에 저장(절전 등으로 정각을 지나쳤으면 깨어난 직후 저장)
+   - 창을 닫거나 다른 창으로 넘어갈 때: 저장 안 된 변경이 있으면 시간과 무관하게 즉시 USB 저장 시도
+   - 다른 PC에서 저장된 USB는 덮어쓰지 않는 기존 보호 장치(저장 보류)를 그대로 따름. 구글 캘린더 연동과 무관 */
+(function(){
+  const usbOk=()=>usbSupported()&&usbDir&&usbState==="ready"&&!usbBroken;
+  const hourKey=()=>{const d=new Date();return d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate()+"-"+d.getHours();};
+  let lastHour=hourKey();
+  setInterval(()=>{
+    const k=hourKey();
+    if(k===lastHour||!usbOk()||usbBusy)return;           // USB가 준비되지 않았으면 준비되는 대로 저장
+    lastHour=k;
+    try{noteFlush();}catch(_){}
+    usbSave(false);
+  },15000);
+  function saveOnLeave(){
+    try{noteFlush();}catch(_){}
+    if(!usbDirty||!usbOk()||usbBusy)return;               // 변경이 없으면 USB에 이미 같은 내용이 저장돼 있음
+    clearTimeout(usbTimer);
+    usbSave(false);
+  }
+  window.addEventListener("beforeunload",saveOnLeave,true);
+  window.addEventListener("pagehide",saveOnLeave);
+  window.addEventListener("blur",saveOnLeave);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)saveOnLeave();});
+})();
 
 render();applyView();applyFold();undoCommit(false);initSync();initGcal();
 restoreImgFolder().catch(()=>{}).then(()=>{            // 예전 이미지 폴더는 읽기 전용 예비 경로로만 사용
