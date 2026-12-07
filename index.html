@@ -4292,6 +4292,25 @@ if(usbGate){
   document.getElementById("usbGateSkip").onclick=()=>{usbGate.classList.remove("show");usbWarn(true);};
 }
 
+/* ==================== 메모에서 * 입력 → ⭐ 자동 변환 (추가) ====================
+   카드 메모·할 일 메모·우측 메모장에서 키보드로 * 를 치면 ⭐ 로 바뀜.
+   새로 입력하는 글자만 해당 — 이미 적혀 있는 * (기본 양식의 *확정인센티브 등)나 붙여넣은 내용은 그대로 둠. Ctrl+Z 로 되돌리기 가능 */
+(function(){
+  const IDS=["cMemo","fMemo","npText"];
+  document.addEventListener("beforeinput",e=>{
+    const t=e.target;
+    if(!t||IDS.indexOf(t.id)<0||e.inputType!=="insertText"||e.data!=="*"||e.isComposing)return;
+    e.preventDefault();
+    let ok=false;
+    try{ok=document.execCommand("insertText",false,"⭐");}catch(_){}
+    if(!ok){                                    // 예비 경로
+      const st=t.selectionStart,en=t.selectionEnd;
+      t.setRangeText("⭐",st,en,"end");
+      t.dispatchEvent(new Event("input",{bubbles:true}));
+    }
+  },true);
+})();
+
 render();applyView();applyFold();undoCommit(false);initSync();initGcal();
 restoreImgFolder().catch(()=>{}).then(()=>{            // 예전 이미지 폴더는 읽기 전용 예비 경로로만 사용
   if(imgDir&&imgDirState==="ready")attLegacyDir=imgDir;
